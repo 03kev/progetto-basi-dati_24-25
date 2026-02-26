@@ -16,35 +16,44 @@ if (!require_manager($conn, $state)) {
 }
 
 $store_id = get_manager_store_id($conn, $state['uid']);
+$store_attivo = null;
+if ($store_id !== null) {
+    $res_s = db_exec(
+        $conn,
+        'SELECT attivo FROM catena.negozio WHERE id = $1',
+        array($store_id)
+    );
+    $row_s = pg_fetch_array($res_s, null, PGSQL_ASSOC);
+    pg_free_result($res_s);
+    if ($row_s) {
+        $store_attivo = $row_s['attivo'];
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)get_param('action', '');
-    try {
-        if ($action === 'set_stato' && $store_id !== null) {
-            $attivo = get_param('attivo', '1') === '1' ? 't' : 'f';
+    if ($action !== 'set_stato') {
+        $err = 'Azione non consentita.';
+    } elseif ($store_id === null) {
+        $err = 'Nessun negozio associato al manager.';
+    } else {
+        try {
+            $attivo_param = (string)get_param('attivo', '');
+            if ($attivo_param !== '1' && $attivo_param !== '0') {
+                throw new Exception('Stato non valido.');
+            }
+
+            $attivo = $attivo_param === '1' ? 't' : 'f';
             db_exec(
                 $conn,
                 'CALL catena.sp_imposta_stato_negozio($1, $2)',
                 array($store_id, $attivo)
             );
             $msg = 'Stato negozio aggiornato.';
-        } elseif ($action === 'update') {
-            db_exec(
-                $conn,
-                'CALL catena.sp_aggiorna_negozio($1, $2, $3)',
-                array(get_param('id_negozio'), get_param('indirizzo'), get_param('orario'))
-            );
-            $msg = 'Negozio aggiornato.';
-        } elseif ($action === 'create') {
-            db_exec(
-                $conn,
-                'CALL catena.sp_crea_negozio($1, $2, $3)',
-                array(get_param('indirizzo'), get_param('orario'), get_param('id_manager'))
-            );
-            $msg = 'Negozio creato.';
+            $store_attivo = $attivo;
+        } catch (Exception $e) {
+            $err = 'Errore: ' . $e->getMessage();
         }
-    } catch (Exception $e) {
-        $err = 'Errore: ' . $e->getMessage();
     }
 }
 
@@ -54,16 +63,6 @@ $res_n = db_exec(
     array()
 );
 $negozi = db_fetch_all_assoc($res_n);
-
-$res_m = db_exec(
-    $conn,
-    'SELECT m.id, u.nome
-     FROM catena.manager m
-     JOIN catena.utente u ON u.id = m.id
-     ORDER BY m.id',
-    array()
-);
-$managers = db_fetch_all_assoc($res_m);
 
 page_header('Manager - Gestione Negozi', $state);
 
@@ -76,7 +75,7 @@ if ($err !== '') {
 ?>
 
 <div class="row g-4">
-  <div class="col-lg-5">
+  <div class="col-lg-4">
     <div class="card shadow-sm mb-3">
       <div class="card-body">
         <h2 class="h6">Mio negozio</h2>
@@ -84,40 +83,21 @@ if ($err !== '') {
           <p class="text-muted">Nessun negozio associato.</p>
         <?php } else { ?>
           <form method="post">
-          <?php state_hidden_inputs($state); ?>
             <input type="hidden" name="action" value="set_stato">
             <p>ID negozio: <strong><?php echo h($store_id); ?></strong></p>
+            <p>Stato attuale: <strong><?php echo h($store_attivo === 't' ? 'Attivo' : 'Non attivo'); ?></strong></p>
             <select class="form-select mb-2" name="attivo">
-              <option value="1">Attivo</option>
-              <option value="0">Non attivo</option>
+              <option value="1" <?php echo $store_attivo === 't' ? 'selected' : ''; ?>>Attivo</option>
+              <option value="0" <?php echo $store_attivo === 'f' ? 'selected' : ''; ?>>Non attivo</option>
             </select>
             <button class="btn btn-warning" type="submit">Aggiorna stato</button>
           </form>
         <?php } ?>
       </div>
     </div>
-
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h2 class="h6">Crea nuovo negozio</h2>
-        <form method="post">
-          <?php state_hidden_inputs($state); ?>
-          <input type="hidden" name="action" value="create">
-          <input class="form-control mb-2" type="text" name="indirizzo" placeholder="Indirizzo" required>
-          <input class="form-control mb-2" type="text" name="orario" placeholder="Orario" required>
-          <select class="form-select mb-2" name="id_manager" required>
-            <option value="">Seleziona manager</option>
-            <?php foreach ($managers as $m) { ?>
-              <option value="<?php echo h($m['id']); ?>"><?php echo h($m['id'] . ' - ' . $m['nome']); ?></option>
-            <?php } ?>
-          </select>
-          <button class="btn btn-primary" type="submit">Crea negozio</button>
-        </form>
-      </div>
-    </div>
   </div>
 
-  <div class="col-lg-7">
+  <div class="col-lg-8">
     <div class="card shadow-sm">
       <div class="card-body">
         <h2 class="h6">Negozi registrati</h2>
@@ -127,21 +107,11 @@ if ($err !== '') {
             <tbody>
             <?php foreach ($negozi as $n) { ?>
               <tr>
-                <form method="post">
-                  <td>
-                    <?php echo h($n['id']); ?>
-                    <input type="hidden" name="action" value="update">
-                    <input type="hidden" name="id_negozio" value="<?php echo h($n['id']); ?>">
-                    <?php state_hidden_inputs($state); ?>
-                  </td>
-                  <td><input class="form-control form-control-sm" type="text" name="indirizzo" value="<?php echo h($n['indirizzo']); ?>" required></td>
-                  <td><input class="form-control form-control-sm" type="text" name="orario" value="<?php echo h($n['orario']); ?>"></td>
-                  <td><?php echo h($n['attivo']); ?></td>
-                  <td>
-                    <?php echo h($n['id_manager']); ?>
-                    <button class="btn btn-sm btn-warning ms-2" type="submit">Salva</button>
-                  </td>
-                </form>
+                <td><?php echo h($n['id']); ?></td>
+                <td><?php echo h($n['indirizzo']); ?></td>
+                <td><?php echo h($n['orario']); ?></td>
+                <td><?php echo h($n['attivo'] === 't' ? 'Attivo' : 'Non attivo'); ?></td>
+                <td><?php echo h($n['id_manager']); ?></td>
               </tr>
             <?php } ?>
             </tbody>

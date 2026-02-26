@@ -172,7 +172,6 @@ if ($err !== '') {
       Punti (opzionale): una per riga nel formato <code>id_negozio,punti</code> con punti in {0,100,200,300}.
     </p>
     <form method="post">
-      <?php state_hidden_inputs($state); ?>
       <div class="row g-3">
         <div class="col-lg-7">
           <label class="form-label">Righe checkout</label>
@@ -198,7 +197,6 @@ if ($err !== '') {
 <div class="card shadow-sm mb-4">
   <div class="card-body">
     <form method="get" class="row g-2">
-      <?php state_hidden_inputs($state); ?>
       <div class="col-md-4">
         <input class="form-control" type="number" name="filtro_negozio" placeholder="Filtra per negozio (opzionale)" value="<?php echo h($filtro_negozio); ?>">
       </div>

@@ -86,7 +86,6 @@ if ($err !== '') {
       <div class="card-body">
         <h2 class="h6">Crea fornitore</h2>
         <form method="post">
-          <?php state_hidden_inputs($state); ?>
           <input type="hidden" name="action" value="create">
           <input class="form-control mb-2" type="text" name="p_iva" placeholder="P.IVA (11)" required>
           <input class="form-control mb-2" type="text" name="nome" placeholder="Nome fornitore" required>
@@ -100,7 +99,6 @@ if ($err !== '') {
       <div class="card-body">
         <h2 class="h6">Aggiorna catalogo fornitore</h2>
         <form method="post">
-          <?php state_hidden_inputs($state); ?>
           <input type="hidden" name="action" value="catalogo">
           <input class="form-control mb-2" type="text" name="p_iva" placeholder="P.IVA" required>
           <input class="form-control mb-2" type="number" name="id_prodotto" placeholder="ID prodotto" required>
@@ -127,7 +125,6 @@ if ($err !== '') {
                   <td><input class="form-control form-control-sm" type="text" name="nome" value="<?php echo h($f['nome']); ?>" required></td>
                   <td><input class="form-control form-control-sm" type="text" name="indirizzo" value="<?php echo h($f['indirizzo']); ?>" required></td>
                   <td>
-          <?php state_hidden_inputs($state); ?>
                     <input type="hidden" name="action" value="update">
                     <input type="hidden" name="p_iva" value="<?php echo h($f['p_iva']); ?>">
                     <button class="btn btn-sm btn-warning" type="submit">Salva</button>
@@ -135,7 +132,6 @@ if ($err !== '') {
                 </form>
                 <td>
                   <form method="post">
-          <?php state_hidden_inputs($state); ?>
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="p_iva" value="<?php echo h($f['p_iva']); ?>">
                     <button class="btn btn-sm btn-danger" type="submit">Elimina</button>

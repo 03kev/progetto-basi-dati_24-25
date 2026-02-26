@@ -39,7 +39,6 @@ page_header('Cliente - Prodotti Disponibili', $state);
 <div class="card shadow-sm mb-4">
   <div class="card-body">
     <form method="get" class="row g-2">
-          <?php state_hidden_inputs($state); ?>
       <div class="col-md-4">
         <input class="form-control" type="number" name="id_negozio" placeholder="Filtra per negozio (opzionale)" value="<?php echo h($id_negozio); ?>">
       </div>

@@ -68,7 +68,6 @@ if ($err !== '') {
       <div class="card-body">
         <h2 class="h6">Dati personali</h2>
         <form method="post">
-          <?php state_hidden_inputs($state); ?>
           <div class="mb-2">
             <label class="form-label">ID manager</label>
             <input class="form-control" type="text" value="<?php echo h($profilo['id']); ?>" disabled>

@@ -104,7 +104,6 @@ page_header('Manager - Report e Viste', $state);
   <div class="card-body">
     <h2 class="h6">Storico ordini a fornitore</h2>
     <form method="get" class="row g-2 mb-3">
-          <?php state_hidden_inputs($state); ?>
       <div class="col-md-4">
         <input class="form-control" type="text" name="p_iva" placeholder="Filtro P.IVA (opzionale)" value="<?php echo h($piva_filter); ?>">
       </div>

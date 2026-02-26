@@ -201,14 +201,6 @@ function current_state() {
     return $state;
 }
 
-function state_query($state) {
-    return '';
-}
-
-function state_hidden_inputs($state) {
-    return;
-}
-
 function require_manager($conn, $state) {
     if (!isset($state['role']) || $state['role'] !== 'MANAGER') {
         return false;

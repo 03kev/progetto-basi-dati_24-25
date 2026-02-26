@@ -62,7 +62,6 @@ if ($err !== '') {
       <div class="card-body">
         <h2 class="h6">Crea nuovo manager</h2>
         <form method="post">
-          <?php state_hidden_inputs($state); ?>
           <input type="hidden" name="action" value="create_manager">
           <input class="form-control mb-2" type="text" name="nome" placeholder="Nome" required>
           <input class="form-control mb-2" type="email" name="email" placeholder="Email" required>
