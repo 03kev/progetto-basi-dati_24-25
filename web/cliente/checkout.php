@@ -93,6 +93,8 @@ $state = current_state();
 $conn = db_connect();
 $msg = '';
 $err = '';
+$righe_text = (string)get_param('righe_checkout', '');
+$punti_text = (string)get_param('punti_per_negozio', '');
 
 if (!require_cliente($conn, $state)) {
     page_header('Accesso negato');
@@ -106,9 +108,6 @@ if (!require_cliente($conn, $state)) {
 $filtro_negozio = (string)get_param('filtro_negozio', '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $righe_text = (string)get_param('righe_checkout', '');
-    $punti_text = (string)get_param('punti_per_negozio', '');
-
     try {
         $array_righe = build_tp_riga_checkout_array_literal($righe_text);
         $array_punti = build_tp_punti_checkout_array_literal($punti_text);
@@ -120,6 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         $msg = 'Checkout multi-negozio completato con successo.';
+        $righe_text = '';
+        $punti_text = '';
     } catch (Exception $e) {
         $err = 'Errore checkout: ' . $e->getMessage();
     }
@@ -135,7 +136,7 @@ $sconti = db_fetch_all_assoc($res_s);
 if ($filtro_negozio !== '' && ctype_digit($filtro_negozio) && (int)$filtro_negozio > 0) {
     $res_prod = db_exec(
         $conn,
-        'SELECT id_negozio, id_prodotto, nome_prodotto, prezzo_vendita, quantita_disponibile
+        'SELECT id_negozio, indirizzo_negozio, id_prodotto, nome_prodotto, prezzo_vendita, quantita_disponibile
          FROM catena.v_prodotti_disponibili_negozio
          WHERE id_negozio = $1
          ORDER BY id_prodotto',
@@ -144,7 +145,7 @@ if ($filtro_negozio !== '' && ctype_digit($filtro_negozio) && (int)$filtro_negoz
 } else {
     $res_prod = db_exec(
         $conn,
-        'SELECT id_negozio, id_prodotto, nome_prodotto, prezzo_vendita, quantita_disponibile
+        'SELECT id_negozio, indirizzo_negozio, id_prodotto, nome_prodotto, prezzo_vendita, quantita_disponibile
          FROM catena.v_prodotti_disponibili_negozio
          ORDER BY id_negozio, id_prodotto',
         array()
@@ -166,20 +167,40 @@ if ($err !== '') {
   <div class="card-body">
     <h2 class="h6">Nuovo acquisto (multi-negozio)</h2>
     <p class="small text-muted mb-2">
-      Righe prodotto: una per riga nel formato <code>id_negozio,id_prodotto,quantita</code>.
+      Seleziona i prodotti dalla tabella in basso con <strong>Aggiungi</strong>, poi regola le quantità nelle righe checkout.
     </p>
     <p class="small text-muted">
       Punti (opzionale): una per riga nel formato <code>id_negozio,punti</code> con punti in {0,100,200,300}.
     </p>
-    <form method="post">
+    <form method="post" id="checkout-form">
+      <textarea name="righe_checkout" id="righe_checkout_hidden" class="d-none" required><?php echo h($righe_text); ?></textarea>
       <div class="row g-3">
         <div class="col-lg-7">
-          <label class="form-label">Righe checkout</label>
-          <textarea class="form-control" name="righe_checkout" rows="8" placeholder="1,10,2&#10;1,5,1&#10;2,3,4" required></textarea>
+          <label class="form-label">Righe checkout selezionate</label>
+          <div class="table-responsive">
+            <table class="table table-striped table-bordered align-middle mb-0" id="tabella-righe-checkout">
+              <thead>
+                <tr>
+                  <th>ID negozio</th>
+                  <th>Indirizzo negozio</th>
+                  <th>ID prodotto</th>
+                  <th>Nome prodotto</th>
+                  <th>Prezzo</th>
+                  <th>Quantità</th>
+                  <th>Azioni</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr id="checkout-empty-row">
+                  <td colspan="7" class="text-muted">Nessun prodotto selezionato.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
         <div class="col-lg-5">
           <label class="form-label">Punti per negozio (opzionale)</label>
-          <textarea class="form-control mb-3" name="punti_per_negozio" rows="5" placeholder="1,100&#10;2,0"></textarea>
+          <textarea class="form-control mb-3" name="punti_per_negozio" rows="5" placeholder="1,100&#10;2,0"><?php echo h($punti_text); ?></textarea>
           <div class="small text-muted">
             Sconti attualmente disponibili sul tuo saldo:
             <?php foreach ($sconti as $i => $s) { ?>
@@ -214,17 +235,31 @@ if ($err !== '') {
       <table class="table table-striped table-bordered">
         <thead>
           <tr>
-            <th>ID negozio</th><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Disponibilita</th>
+            <th>ID negozio</th><th>Indirizzo negozio</th><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Disponibilità</th><th>Quantità</th><th>Azione</th>
           </tr>
         </thead>
         <tbody>
         <?php foreach ($prodotti as $p) { ?>
-          <tr>
+          <tr
+            data-id-negozio="<?php echo h($p['id_negozio']); ?>"
+            data-nome-negozio="<?php echo h($p['indirizzo_negozio']); ?>"
+            data-id-prodotto="<?php echo h($p['id_prodotto']); ?>"
+            data-nome-prodotto="<?php echo h($p['nome_prodotto']); ?>"
+            data-prezzo="<?php echo h($p['prezzo_vendita']); ?>"
+            data-disponibilita="<?php echo h($p['quantita_disponibile']); ?>"
+          >
             <td><?php echo h($p['id_negozio']); ?></td>
+            <td><?php echo h($p['indirizzo_negozio']); ?></td>
             <td><?php echo h($p['id_prodotto']); ?></td>
             <td><?php echo h($p['nome_prodotto']); ?></td>
-            <td><?php echo h($p['prezzo_vendita']); ?></td>
+            <td><?php echo h(number_format((float)$p['prezzo_vendita'], 2, '.', '')); ?> €</td>
             <td><?php echo h($p['quantita_disponibile']); ?></td>
+            <td style="min-width: 110px;">
+              <input type="number" min="1" max="<?php echo h($p['quantita_disponibile']); ?>" value="1" class="form-control form-control-sm js-add-qty">
+            </td>
+            <td>
+              <button type="button" class="btn btn-sm btn-outline-success js-add-item">Aggiungi</button>
+            </td>
           </tr>
         <?php } ?>
         </tbody>
@@ -232,6 +267,180 @@ if ($err !== '') {
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  var cart = {};
+  var tableBody = document.querySelector('#tabella-righe-checkout tbody');
+  var hiddenRighe = document.getElementById('righe_checkout_hidden');
+  var form = document.getElementById('checkout-form');
+  var emptyRow = document.getElementById('checkout-empty-row');
+
+  function formatEuro(value) {
+    var num = Number(value);
+    if (Number.isNaN(num)) {
+      return '0.00 €';
+    }
+    return num.toFixed(2) + ' €';
+  }
+
+  function rowKey(idNegozio, idProdotto) {
+    return String(idNegozio) + '_' + String(idProdotto);
+  }
+
+  function normalizeQty(qty, maxQty) {
+    var q = parseInt(qty, 10);
+    var max = parseInt(maxQty, 10);
+    if (Number.isNaN(q) || q < 1) {
+      q = 1;
+    }
+    if (!Number.isNaN(max) && max > 0 && q > max) {
+      q = max;
+    }
+    return q;
+  }
+
+  function syncHiddenField() {
+    var lines = [];
+    Object.keys(cart).forEach(function (key) {
+      var item = cart[key];
+      lines.push(item.id_negozio + ',' + item.id_prodotto + ',' + item.quantita);
+    });
+    hiddenRighe.value = lines.join('\n');
+  }
+
+  function renderCart() {
+    var keys = Object.keys(cart);
+    tableBody.innerHTML = '';
+
+    if (keys.length === 0) {
+      tableBody.appendChild(emptyRow);
+      syncHiddenField();
+      return;
+    }
+
+    keys.sort().forEach(function (key) {
+      var item = cart[key];
+      var tr = document.createElement('tr');
+
+      tr.innerHTML =
+        '<td>' + item.id_negozio + '</td>' +
+        '<td>' + item.nome_negozio + '</td>' +
+        '<td>' + item.id_prodotto + '</td>' +
+        '<td>' + item.nome_prodotto + '</td>' +
+        '<td>' + formatEuro(item.prezzo) + '</td>' +
+        '<td style="min-width: 130px;"><input type="number" class="form-control form-control-sm js-cart-qty" min="1" max="' + item.disponibilita + '" value="' + item.quantita + '" data-key="' + key + '"></td>' +
+        '<td><button type="button" class="btn btn-sm btn-outline-danger js-remove-item" data-key="' + key + '">Rimuovi</button></td>';
+
+      tableBody.appendChild(tr);
+    });
+
+    syncHiddenField();
+  }
+
+  function upsertItem(item, qtyToAdd) {
+    var key = rowKey(item.id_negozio, item.id_prodotto);
+    if (!cart[key]) {
+      cart[key] = {
+        id_negozio: String(item.id_negozio),
+        nome_negozio: String(item.nome_negozio),
+        id_prodotto: String(item.id_prodotto),
+        nome_prodotto: String(item.nome_prodotto),
+        prezzo: String(item.prezzo),
+        disponibilita: parseInt(item.disponibilita, 10),
+        quantita: 0
+      };
+    }
+
+    var current = cart[key].quantita;
+    var requested = current + normalizeQty(qtyToAdd, cart[key].disponibilita);
+    cart[key].quantita = normalizeQty(requested, cart[key].disponibilita);
+  }
+
+  document.querySelectorAll('.js-add-item').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var tr = btn.closest('tr');
+      var qtyInput = tr.querySelector('.js-add-qty');
+      var requestedQty = qtyInput ? qtyInput.value : '1';
+
+      var item = {
+        id_negozio: tr.getAttribute('data-id-negozio'),
+        nome_negozio: tr.getAttribute('data-nome-negozio') || '',
+        id_prodotto: tr.getAttribute('data-id-prodotto'),
+        nome_prodotto: tr.getAttribute('data-nome-prodotto') || '',
+        prezzo: tr.getAttribute('data-prezzo') || '0',
+        disponibilita: tr.getAttribute('data-disponibilita') || '0'
+      };
+
+      upsertItem(item, requestedQty);
+      renderCart();
+    });
+  });
+
+  tableBody.addEventListener('click', function (event) {
+    var target = event.target;
+    if (target.classList.contains('js-remove-item')) {
+      var key = target.getAttribute('data-key');
+      if (key && cart[key]) {
+        delete cart[key];
+        renderCart();
+      }
+    }
+  });
+
+  tableBody.addEventListener('change', function (event) {
+    var target = event.target;
+    if (target.classList.contains('js-cart-qty')) {
+      var key = target.getAttribute('data-key');
+      if (key && cart[key]) {
+        cart[key].quantita = normalizeQty(target.value, cart[key].disponibilita);
+        renderCart();
+      }
+    }
+  });
+
+  form.addEventListener('submit', function (event) {
+    syncHiddenField();
+    if (hiddenRighe.value.trim() === '') {
+      event.preventDefault();
+      alert('Seleziona almeno un prodotto prima di confermare il checkout.');
+    }
+  });
+
+  var initialRighe = hiddenRighe.value.trim();
+  if (initialRighe !== '') {
+    initialRighe.split(/\r?\n/).forEach(function (line) {
+      var parts = line.split(',');
+      if (parts.length !== 3) {
+        return;
+      }
+      var idNegozio = parts[0].trim();
+      var idProdotto = parts[1].trim();
+      var quantita = parts[2].trim();
+      if (!/^\d+$/.test(idNegozio) || !/^\d+$/.test(idProdotto) || !/^\d+$/.test(quantita)) {
+        return;
+      }
+
+      var selector = 'tr[data-id-negozio="' + idNegozio + '"][data-id-prodotto="' + idProdotto + '"]';
+      var tr = document.querySelector(selector);
+      if (!tr) {
+        return;
+      }
+
+      upsertItem({
+        id_negozio: tr.getAttribute('data-id-negozio'),
+        nome_negozio: tr.getAttribute('data-nome-negozio') || '',
+        id_prodotto: tr.getAttribute('data-id-prodotto'),
+        nome_prodotto: tr.getAttribute('data-nome-prodotto') || '',
+        prezzo: tr.getAttribute('data-prezzo') || '0',
+        disponibilita: tr.getAttribute('data-disponibilita') || '0'
+      }, quantita);
+    });
+  }
+
+  renderCart();
+})();
+</script>
 
 <?php
 pg_close($conn);

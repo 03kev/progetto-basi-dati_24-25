@@ -55,24 +55,18 @@ page_header('Cliente - Prodotti Disponibili', $state);
       <table class="table table-striped table-bordered">
         <thead>
           <tr>
-            <th>Negozio</th><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Disponibilita</th><th>Immagine</th>
+            <th>ID negozio</th><th>Indirizzo negozio</th><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Disponibilita</th>
           </tr>
         </thead>
         <tbody>
         <?php foreach ($rows as $r) { ?>
           <tr>
             <td><?php echo h($r['id_negozio']); ?></td>
+            <td><?php echo h($r['indirizzo_negozio']); ?></td>
             <td><?php echo h($r['id_prodotto']); ?></td>
             <td><?php echo h($r['nome_prodotto']); ?></td>
-            <td><?php echo h($r['prezzo_vendita']); ?></td>
+            <td><?php echo h(number_format((float)$r['prezzo_vendita'], 2, '.', '')); ?> €</td>
             <td><?php echo h($r['quantita_disponibile']); ?></td>
-            <td>
-              <?php if ($r['immagine_url'] !== null && $r['immagine_url'] !== '') { ?>
-                <a target="_blank" href="<?php echo h($r['immagine_url']); ?>">Apri</a>
-              <?php } else { ?>
-                -
-              <?php } ?>
-            </td>
           </tr>
         <?php } ?>
         </tbody>
@@ -84,4 +78,3 @@ page_header('Cliente - Prodotti Disponibili', $state);
 <?php
 pg_close($conn);
 page_footer();
-
