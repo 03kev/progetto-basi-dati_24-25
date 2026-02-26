@@ -405,6 +405,29 @@ BEFORE UPDATE OF stato ON ordine_fornitore
 FOR EACH ROW
 EXECUTE FUNCTION fn_trg_check_transizione_stato_ordine();
 
+-- ---------------------------------------------------------
+-- Blocca DELETE ordine in stato EMESSO
+-- ---------------------------------------------------------
+DROP FUNCTION IF EXISTS fn_trg_blocca_delete_ordine_emesso() CASCADE;
+CREATE OR REPLACE FUNCTION fn_trg_blocca_delete_ordine_emesso()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF OLD.stato = 'EMESSO' THEN
+    RAISE EXCEPTION 'Impossibile eliminare ordine % in stato EMESSO', OLD.id;
+  END IF;
+
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_blocca_delete_ordine_emesso ON ordine_fornitore;
+CREATE TRIGGER trg_blocca_delete_ordine_emesso
+BEFORE DELETE ON ordine_fornitore
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_blocca_delete_ordine_emesso();
+
 -- =========================================================
 -- 4) Trigger fattura / righe fattura
 -- =========================================================
@@ -585,5 +608,4 @@ CREATE TRIGGER trg_blocca_delete_listino_con_ordini_emessi
 BEFORE DELETE ON vende
 FOR EACH ROW
 EXECUTE FUNCTION fn_trg_blocca_delete_listino_con_ordini_emessi();
-
 
