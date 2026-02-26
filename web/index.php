@@ -46,6 +46,10 @@ page_header('Aurora Outfit - Accesso');
   </div>
 </div>
 
+<div class="mt-4 text-center">
+  <p class="mb-2">Non hai ancora un account cliente?</p>
+  <a class="btn btn-outline-success" href="register.php">Registrati come Cliente</a>
+</div>
+
 <?php
 page_footer();
-

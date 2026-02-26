@@ -5,7 +5,7 @@ function db_connect() {
     $port = getenv('PGPORT') ? getenv('PGPORT') : '5432';
     $dbname = getenv('PGDATABASE') ? getenv('PGDATABASE') : 'progetto_basi';
     $user = getenv('PGUSER') ? getenv('PGUSER') : 'postgres';
-    $password = getenv('PGPASSWORD') ? getenv('PGPASSWORD') : '';
+    $password = getenv('PGPASSWORD') ? getenv('PGPASSWORD') : 'postgres';
 
     $conn_string = "host={$host} port={$port} dbname={$dbname} user={$user}";
     if ($password !== '') {
@@ -16,6 +16,16 @@ function db_connect() {
     if (!$conn) {
         die('Errore connessione PostgreSQL.');
     }
+
+    $set_stmt = pg_prepare($conn, 'set_search_path_catena', 'SET search_path TO catena, public');
+    if ($set_stmt === false) {
+        die('Errore impostazione search_path.');
+    }
+    $set_res = pg_execute($conn, 'set_search_path_catena', array());
+    if ($set_res === false) {
+        die('Errore impostazione search_path.');
+    }
+    pg_free_result($set_res);
 
     return $conn;
 }
@@ -159,4 +169,3 @@ function page_footer() {
     echo '</body>';
     echo '</html>';
 }
-
