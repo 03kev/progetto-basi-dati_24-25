@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/../shared/config.php';
 
 function build_tp_riga_ordine_array_literal($text) {
     $lines = preg_split('/\r\n|\r|\n/', (string)$text);
@@ -44,7 +44,7 @@ $err = '';
 if (!require_manager($conn, $state)) {
     page_header('Accesso negato');
     echo '<div class="alert alert-danger">Accesso manager non valido.</div>';
-    echo '<a class="btn btn-secondary" href="index.php">Torna al login</a>';
+    echo '<a class="btn btn-secondary" href="' . h(app_url('auth/index.php')) . '">Torna al login</a>';
     page_footer();
     pg_close($conn);
     exit;

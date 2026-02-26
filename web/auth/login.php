@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/../shared/config.php';
 
 $role = strtoupper((string)get_param('role', ''));
 $email = (string)get_param('email', '');
@@ -52,20 +52,19 @@ page_header('Esito Login');
 
 if ($error !== '') {
     echo '<div class="alert alert-danger">' . h($error) . '</div>';
-    echo '<a class="btn btn-secondary" href="index.php">Torna al login</a>';
+    echo '<a class="btn btn-secondary" href="' . h(app_url('auth/index.php')) . '">Torna al login</a>';
     page_footer();
     exit;
 }
 
 $state = array('uid' => $uid, 'role' => $role);
 if ($role === 'MANAGER') {
-    $next = 'manager_home.php?' . state_query($state);
+    $next = app_url('manager/home.php') . '?' . state_query($state);
 } else {
-    $next = 'cliente_home.php?' . state_query($state);
+    $next = app_url('cliente/home.php') . '?' . state_query($state);
 }
 
 echo '<div class="alert alert-success">Login effettuato con successo.</div>';
 echo '<a class="btn btn-primary" href="' . h($next) . '">Vai alla dashboard</a>';
 
 page_footer();
-

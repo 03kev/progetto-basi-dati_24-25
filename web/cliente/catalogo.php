@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/../shared/config.php';
 
 $state = current_state();
 $conn = db_connect();
@@ -7,7 +7,7 @@ $conn = db_connect();
 if (!require_cliente($conn, $state)) {
     page_header('Accesso negato');
     echo '<div class="alert alert-danger">Accesso cliente non valido.</div>';
-    echo '<a class="btn btn-secondary" href="index.php">Torna al login</a>';
+    echo '<a class="btn btn-secondary" href="' . h(app_url('auth/index.php')) . '">Torna al login</a>';
     page_footer();
     pg_close($conn);
     exit;

@@ -61,6 +61,33 @@ function h($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
+function app_base_path() {
+    $script = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', (string)$_SERVER['SCRIPT_NAME']) : '';
+    $markers = array('/auth/', '/manager/', '/cliente/', '/shared/');
+
+    foreach ($markers as $marker) {
+        $pos = strpos($script, $marker);
+        if ($pos !== false) {
+            return rtrim(substr($script, 0, $pos), '/');
+        }
+    }
+
+    $dir = rtrim(str_replace('\\', '/', dirname($script)), '/');
+    if ($dir === '.' || $dir === '/') {
+        return '';
+    }
+    return $dir;
+}
+
+function app_url($path) {
+    $base = app_base_path();
+    $clean = ltrim((string)$path, '/');
+    if ($base === '') {
+        return '/' . $clean;
+    }
+    return $base . '/' . $clean;
+}
+
 function get_param($name, $default = null) {
     if (isset($_POST[$name])) {
         return $_POST[$name];
@@ -150,15 +177,15 @@ function page_header($title, $state = null) {
     echo '<div class="d-flex justify-content-between align-items-center mb-4">';
     echo '<h1 class="h3 mb-0">' . h($title) . '</h1>';
     echo '<div>';
-    echo '<a class="btn btn-outline-secondary btn-sm me-2" href="index.php">Home</a>';
+    echo '<a class="btn btn-outline-secondary btn-sm me-2" href="' . h(app_url('auth/index.php')) . '">Home</a>';
     if ($state && isset($state['uid']) && isset($state['role']) && $state['uid'] !== '') {
         if ($state['role'] === 'MANAGER') {
-            echo '<a class="btn btn-outline-primary btn-sm me-2" href="manager_home.php?' . h(state_query($state)) . '">Dashboard Manager</a>';
+            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('manager/home.php')) . '?' . h(state_query($state)) . '">Dashboard Manager</a>';
         }
         if ($state['role'] === 'CLIENTE') {
-            echo '<a class="btn btn-outline-primary btn-sm me-2" href="cliente_home.php?' . h(state_query($state)) . '">Dashboard Cliente</a>';
+            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('cliente/home.php')) . '?' . h(state_query($state)) . '">Dashboard Cliente</a>';
         }
-        echo '<a class="btn btn-outline-danger btn-sm" href="index.php">Logout</a>';
+        echo '<a class="btn btn-outline-danger btn-sm" href="' . h(app_url('auth/index.php')) . '">Logout</a>';
     }
     echo '</div>';
     echo '</div>';

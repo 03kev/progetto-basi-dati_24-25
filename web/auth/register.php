@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/../shared/config.php';
 
 $conn = db_connect();
 $msg = '';
@@ -62,7 +62,7 @@ if ($err !== '') {
             <input class="form-control" type="text" name="codice_fiscale" maxlength="16" required>
           </div>
           <button class="btn btn-success" type="submit">Registrati</button>
-          <a class="btn btn-outline-secondary ms-2" href="index.php">Torna al login</a>
+          <a class="btn btn-outline-secondary ms-2" href="<?php echo h(app_url('auth/index.php')); ?>">Torna al login</a>
         </form>
       </div>
     </div>

@@ -1,15 +1,15 @@
 <?php
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/../shared/config.php';
 
 $state = current_state();
 $conn = db_connect();
 $msg = '';
 $err = '';
 
-if (!require_manager($conn, $state)) {
+if (!require_cliente($conn, $state)) {
     page_header('Accesso negato');
-    echo '<div class="alert alert-danger">Accesso manager non valido.</div>';
-    echo '<a class="btn btn-secondary" href="index.php">Torna al login</a>';
+    echo '<div class="alert alert-danger">Accesso cliente non valido.</div>';
+    echo '<a class="btn btn-secondary" href="' . h(app_url('auth/index.php')) . '">Torna al login</a>';
     page_footer();
     pg_close($conn);
     exit;
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-page_header('Manager - Cambio Password', $state);
+page_header('Cliente - Cambio Password', $state);
 
 if ($msg !== '') {
     echo '<div class="alert alert-success">' . h($msg) . '</div>';
@@ -58,7 +58,7 @@ if ($err !== '') {
         <label class="form-label">Nuova password</label>
         <input class="form-control" type="password" name="password_nuova" required>
       </div>
-      <button class="btn btn-primary" type="submit">Aggiorna Password</button>
+      <button class="btn btn-success" type="submit">Aggiorna Password</button>
     </form>
   </div>
 </div>
