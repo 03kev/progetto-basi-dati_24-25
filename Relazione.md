@@ -28,13 +28,13 @@ Altre scelte progettuali che sono state fatte sono:
 Il modello pre-ristrutturazione è utile come base iniziale, ma presenta alcune criticità che motivano il passaggio al modello ristrutturato.
 
 1. Vincoli di ruolo non pienamente esprimibili nel solo ER  
-  Con l’entità unica `Utente(ruolo)`, i vincoli "solo manager gestisce negozio" e "solo cliente acquista/possiede tessera" non sono garantiti strutturalmente dal modello concettuale e richiedono controlli aggiuntivi a livello logico/implementativo (le FK verso `Negozio`, `Tessera` o `Fattura` richiedono infatti il controllo del ruolo).
+    Con l’entità unica `Utente(ruolo)`, i vincoli "solo manager gestisce negozio" e "solo cliente acquista/possiede tessera" non sono garantiti strutturalmente dal modello concettuale e richiedono controlli aggiuntivi a livello logico/implementativo (le FK verso `Negozio`, `Tessera` o `Fattura` richiedono infatti il controllo del ruolo).
 2. Gestione dello storico tessere legata alla cancellazione fisica  
-  La presenza di `StoricoTessera` nel pre risponde al requisito, ma introduce duplicazione informativa e una logica legata all’eliminazione del negozio che può essere migliorata con una modellazione più robusta nel post.
+    La presenza di `StoricoTessera` nel pre risponde al requisito, ma introduce duplicazione informativa e una logica legata all’eliminazione del negozio che può essere migliorata con una modellazione più robusta nel post.
 3. Eliminazione negozio e rischio di inconsistenza storica  
-  La cancellazione fisica del negozio può compromettere la consistenza dei dati storici collegati (in particolare fatture e riferimenti fiscali), che devono rimanere consultabili. Anche mantenendo `StoricoTessera`, il problema non è risolto in modo generale per tutte le entità dipendenti dal negozio.
+    La cancellazione fisica del negozio può compromettere la consistenza dei dati storici collegati (in particolare fatture e riferimenti fiscali), che devono rimanere consultabili. Anche mantenendo `StoricoTessera`, il problema non è risolto in modo generale per tutte le entità dipendenti dal negozio.
 4. Coerenza temporale delle disponibilità  
-  Nel modello pre-ristrutturazione non è esplicitamente separato il momento di emissione dell’ordine dal momento di consegna della merce. Questo può generare incoerenze tra disponibilità presso il fornitore (impegnata all’ordine) e disponibilità effettiva nel negozio (aggiornabile solo alla consegna).
+    Nel modello pre-ristrutturazione non è esplicitamente separato il momento di emissione dell’ordine dal momento di consegna della merce. Questo può generare incoerenze tra disponibilità presso il fornitore (impegnata all’ordine) e disponibilità effettiva nel negozio (aggiornabile solo alla consegna).
 
 ![ER project_c](/Users/kevinmuka/Desktop/progetto_basi/Modello%20ER/Post%20ristrutturazione/ER%20project_c.jpg)
 
@@ -255,3 +255,8 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
     - Punti tessera: maturazione punti (1 punto per Euro speso) alla chiusura della fattura, aggiornamento atomico del `saldo_punti` e decurtazione dei punti utilizzati in caso di applicazione dello sconto.
     - Coerenza ordine-catalogo: ogni riga `CONTIENE` deve essere compatibile con il catalogo del fornitore associato all’ordine (`FORNISCE`), e `prezzo_unitario` in `CONTIENE` è uno snapshot del costo applicato al momento dell’ordine.
     - Stati e disponibilità: la transizione di stato è unidirezionale` EMESSO → CONSEGNATO`; all’emissione si decrementa la disponibilità del fornitore (`FORNISCE`), mentre solo alla consegna si incrementa la disponibilità.
+
+
+
+## Funzioni
+
