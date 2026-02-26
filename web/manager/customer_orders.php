@@ -25,7 +25,7 @@ if ($store_id === null) {
 $res = db_exec(
     $conn,
     "SELECT
-       f.id AS id_fattura,
+       f.id_fattura,
        f.data_emissione,
        f.id_cliente,
        COALESCE(u.nome, '[cliente eliminato]') AS nome_cliente,
@@ -34,11 +34,10 @@ $res = db_exec(
        f.punti_usati,
        f.totale_lordo,
        f.totale_pagato
-     FROM catena.fattura f
+     FROM catena.fn_fatture_negozio($1) f
      LEFT JOIN catena.cliente c ON c.id = f.id_cliente
      LEFT JOIN catena.utente u ON u.id = c.id
-     WHERE f.id_negozio = $1
-     ORDER BY f.data_emissione DESC, f.id DESC",
+     ORDER BY f.data_emissione DESC, f.id_fattura DESC",
     array($store_id)
 );
 $fatture = db_fetch_all_assoc($res);

@@ -475,4 +475,65 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP FUNCTION IF EXISTS fn_fatture_cliente(INTEGER);
+CREATE OR REPLACE FUNCTION fn_fatture_cliente(
+  p_id_cliente INTEGER
+)
+RETURNS TABLE (
+  id_fattura INTEGER,
+  id_cliente INTEGER,
+  id_negozio INTEGER,
+  data_emissione DATE,
+  sconto_percentuale SMALLINT,
+  punti_usati INTEGER,
+  totale_lordo NUMERIC(12,2),
+  totale_pagato NUMERIC(12,2)
+)
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    f.id,
+    f.id_cliente,
+    f.id_negozio,
+    f.data_emissione,
+    f.sconto_percentuale,
+    f.punti_usati,
+    f.totale_lordo,
+    f.totale_pagato
+  FROM fattura f
+  WHERE f.id_cliente = p_id_cliente
+  ORDER BY f.data_emissione DESC, f.id DESC;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP FUNCTION IF EXISTS fn_righe_fattura(INTEGER);
+CREATE OR REPLACE FUNCTION fn_righe_fattura(
+  p_id_fattura INTEGER
+)
+RETURNS TABLE (
+  id_fattura INTEGER,
+  id_prodotto INTEGER,
+  nome_prodotto VARCHAR(50),
+  quantita INTEGER,
+  prezzo_unitario NUMERIC(12,2),
+  subtotale NUMERIC(12,2)
+)
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    c.id_fattura,
+    c.id_prodotto,
+    p.nome,
+    c.quantita,
+    c.prezzo_unitario,
+    (c.quantita * c.prezzo_unitario)::NUMERIC(12,2) AS subtotale
+  FROM comprato c
+  JOIN prodotto p ON p.id = c.id_prodotto
+  WHERE c.id_fattura = p_id_fattura
+  ORDER BY c.id_prodotto;
+END;
+$$ LANGUAGE plpgsql;
+
 -- =========================================================

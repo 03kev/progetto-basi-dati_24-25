@@ -34,7 +34,7 @@ if (!ctype_digit($id_fattura) || (int)$id_fattura <= 0) {
 $res_h = db_exec(
     $conn,
     "SELECT
-       f.id AS id_fattura,
+       f.id_fattura,
        f.id_cliente,
        f.id_negozio,
        f.data_emissione,
@@ -44,12 +44,11 @@ $res_h = db_exec(
        f.totale_pagato,
        COALESCE(u.nome, '[cliente eliminato]') AS nome_cliente,
        COALESCE(u.email, '-') AS email_cliente
-     FROM catena.fattura f
+     FROM catena.fn_fatture_negozio($1) f
      LEFT JOIN catena.cliente c ON c.id = f.id_cliente
      LEFT JOIN catena.utente u ON u.id = c.id
-     WHERE f.id = $1
-       AND f.id_negozio = $2",
-    array($id_fattura, $store_id)
+     WHERE f.id_fattura = $2",
+    array($store_id, $id_fattura)
 );
 $header = pg_fetch_array($res_h, null, PGSQL_ASSOC);
 pg_free_result($res_h);
@@ -65,15 +64,12 @@ if (!$header) {
 $res_r = db_exec(
     $conn,
     'SELECT
-       c.id_prodotto,
-       p.nome AS nome_prodotto,
-       c.quantita,
-       c.prezzo_unitario,
-       (c.quantita * c.prezzo_unitario)::NUMERIC(12,2) AS subtotale
-     FROM catena.comprato c
-     JOIN catena.prodotto p ON p.id = c.id_prodotto
-     WHERE c.id_fattura = $1
-     ORDER BY c.id_prodotto',
+       id_prodotto,
+       nome_prodotto,
+       quantita,
+       prezzo_unitario,
+       subtotale
+     FROM catena.fn_righe_fattura($1)',
     array($id_fattura)
 );
 $righe = db_fetch_all_assoc($res_r);

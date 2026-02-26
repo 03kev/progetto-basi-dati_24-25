@@ -15,17 +15,7 @@ if (!require_cliente($conn, $state)) {
 
 $res = db_exec(
     $conn,
-    'SELECT
-       f.id AS id_fattura,
-       f.data_emissione,
-       f.id_negozio,
-       f.sconto_percentuale,
-       f.punti_usati,
-       f.totale_lordo,
-       f.totale_pagato
-     FROM catena.fattura f
-     WHERE f.id_cliente = $1
-     ORDER BY f.data_emissione DESC, f.id DESC',
+    'SELECT * FROM catena.fn_fatture_cliente($1)',
     array($state['uid'])
 );
 $fatture = db_fetch_all_assoc($res);
