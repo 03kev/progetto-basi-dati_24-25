@@ -70,7 +70,7 @@ page_header('Cliente - Dettaglio Fattura', $state);
       <div class="col-md-3"><strong>Sconto euro:</strong> <?php echo h(number_format($sconto_euro, 2, '.', '')); ?></div>
       <div class="col-md-3"><strong>Totale pagato:</strong> <?php echo h($header['totale_pagato']); ?></div>
       <div class="col-md-3">
-        <a class="btn btn-outline-secondary btn-sm" href="storico_ordini.php?<?php echo h(state_query($state)); ?>">Torna allo storico</a>
+        <a class="btn btn-outline-secondary btn-sm" href="storico_ordini.php">Torna allo storico</a>
       </div>
     </div>
   </div>

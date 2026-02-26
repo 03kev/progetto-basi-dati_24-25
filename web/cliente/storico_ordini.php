@@ -44,7 +44,7 @@ page_header('Cliente - Storico Ordini', $state);
             <td><?php echo h($f['totale_lordo']); ?></td>
             <td><?php echo h($f['totale_pagato']); ?></td>
             <td>
-              <a class="btn btn-sm btn-outline-primary" href="fattura_dettaglio.php?id_fattura=<?php echo h($f['id_fattura']); ?>&<?php echo h(state_query($state)); ?>">Apri</a>
+              <a class="btn btn-sm btn-outline-primary" href="fattura_dettaglio.php?id_fattura=<?php echo h($f['id_fattura']); ?>">Apri</a>
             </td>
           </tr>
         <?php } ?>

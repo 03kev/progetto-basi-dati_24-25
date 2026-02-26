@@ -94,7 +94,7 @@ page_header('Manager - Dettaglio Ordine Cliente', $state);
       <div class="col-md-2"><strong>Sconto euro:</strong> <?php echo h(number_format($sconto_euro, 2, '.', '')); ?></div>
       <div class="col-md-2"><strong>Totale pagato:</strong> <?php echo h($header['totale_pagato']); ?></div>
       <div class="col-md-3">
-        <a class="btn btn-outline-secondary btn-sm" href="customer_orders.php?<?php echo h(state_query($state)); ?>">Torna a ordini clienti</a>
+        <a class="btn btn-outline-secondary btn-sm" href="customer_orders.php">Torna a ordini clienti</a>
       </div>
     </div>
   </div>

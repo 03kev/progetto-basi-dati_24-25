@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $msg = 'Password aggiornata correttamente.';
         } catch (Exception $e) {
-            $err = 'Errore: ' . $e->getMessage();
+            $err = $e->getMessage();
         }
     }
 }
@@ -65,4 +65,3 @@ if ($err !== '') {
 <?php
 pg_close($conn);
 page_footer();
-

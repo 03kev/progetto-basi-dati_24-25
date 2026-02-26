@@ -70,7 +70,7 @@ page_header('Manager - Ordini Clienti', $state);
             <td><?php echo h($f['totale_lordo']); ?></td>
             <td><?php echo h($f['totale_pagato']); ?></td>
             <td>
-              <a class="btn btn-sm btn-outline-primary" href="customer_order_detail.php?id_fattura=<?php echo h($f['id_fattura']); ?>&<?php echo h(state_query($state)); ?>">Apri</a>
+              <a class="btn btn-sm btn-outline-primary" href="customer_order_detail.php?id_fattura=<?php echo h($f['id_fattura']); ?>">Apri</a>
             </td>
           </tr>
         <?php } ?>

@@ -86,7 +86,7 @@ Particolare attenzione è stata dedicata ai punti critici emersi nella fase conc
 CREATE TABLE utente (
   id SERIAL PRIMARY KEY,
   nome VARCHAR(50) NOT NULL,
-  email VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL
 );
 
@@ -343,6 +343,14 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 - `fn_fatture_negozio(id_negozio INT) RETURNS TABLE(...)`
 
     Elenca le fatture emesse da un negozio, includendo dati principali e importi.
+    
+- `fn_fatture_cliente(id_cliente INT) RETURNS TABLE(...)`
+
+    Restituisce l’elenco delle fatture associate a un cliente, ordinate dalla più recente (data e id decrescente), includendo sconto, punti usati e importi.
+    
+- `fn_righe_fattura(id_fattura INT) RETURNS TABLE(...)`
+
+    Restituisce le righe di dettaglio di una fattura (prodotti acquistati), includendo nome prodotto, quantità, prezzo unitario e subtotale calcolato per riga.
 
 
 

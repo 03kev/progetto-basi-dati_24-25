@@ -1,6 +1,18 @@
 <?php
 require_once __DIR__ . '/../shared/config.php';
 
+$state = current_state();
+if (isset($state['uid']) && $state['uid'] !== '' && isset($state['role'])) {
+    if ($state['role'] === 'MANAGER') {
+        header('Location: ' . app_url('manager/home.php'));
+        exit;
+    }
+    if ($state['role'] === 'CLIENTE') {
+        header('Location: ' . app_url('cliente/home.php'));
+        exit;
+    }
+}
+
 page_header('Aurora Outfit - Accesso');
 ?>
 
@@ -54,8 +66,9 @@ page_header('Aurora Outfit - Accesso');
 </div>
 
 <div class="mt-4 text-center">
-  <p class="mb-2">Non hai ancora un account cliente?</p>
-  <a class="btn btn-outline-success" href="register.php">Registrati come Cliente</a>
+  <p class="mb-2">Non hai ancora un account?</p>
+  <a class="btn btn-outline-success me-2" href="register.php">Registrati come Cliente</a>
+  <a class="btn btn-outline-primary" href="register_manager.php">Registra Manager</a>
 </div>
 
 <?php

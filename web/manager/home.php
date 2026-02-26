@@ -27,14 +27,16 @@ page_header('Dashboard Manager', $state);
 </div>
 
 <div class="row g-3">
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="password.php?<?php echo h(state_query($state)); ?>">Cambia Password</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="clienti.php?<?php echo h(state_query($state)); ?>">Gestione Clienti</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="negozi.php?<?php echo h(state_query($state)); ?>">Gestione Negozi</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="prodotti.php?<?php echo h(state_query($state)); ?>">Gestione Prodotti/Listino</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="fornitori.php?<?php echo h(state_query($state)); ?>">Gestione Fornitori/Catalogo</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="ordini.php?<?php echo h(state_query($state)); ?>">Ordini Fornitore</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="customer_orders.php?<?php echo h(state_query($state)); ?>">Ordini Clienti</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="report.php?<?php echo h(state_query($state)); ?>">Report e Viste</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="profilo.php">Profilo Manager</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="password.php">Cambia Password</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="managers.php">Gestione Manager</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="clienti.php">Gestione Clienti</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="negozi.php">Gestione Negozi</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="prodotti.php">Gestione Prodotti/Listino</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="fornitori.php">Gestione Fornitori/Catalogo</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="ordini.php">Ordini Fornitore</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="customer_orders.php">Ordini Clienti</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="report.php">Report e Viste</a></div>
 </div>
 
 <?php

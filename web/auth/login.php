@@ -48,23 +48,20 @@ if ($error === '') {
     }
 }
 
-page_header('Esito Login');
-
 if ($error !== '') {
+    page_header('Esito Login');
     echo '<div class="alert alert-danger">' . h($error) . '</div>';
     echo '<a class="btn btn-secondary" href="' . h(app_url('auth/index.php')) . '">Torna al login</a>';
     page_footer();
     exit;
 }
 
-$state = issue_auth_state($uid, $role);
+issue_auth_state($uid, $role);
 if ($role === 'MANAGER') {
-    $next = app_url('manager/home.php') . '?' . state_query($state);
+    $next = app_url('manager/home.php');
 } else {
-    $next = app_url('cliente/home.php') . '?' . state_query($state);
+    $next = app_url('cliente/home.php');
 }
 
-echo '<div class="alert alert-success">Login effettuato con successo.</div>';
-echo '<a class="btn btn-primary" href="' . h($next) . '">Vai alla dashboard</a>';
-
-page_footer();
+header('Location: ' . $next);
+exit;

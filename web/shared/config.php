@@ -1,5 +1,44 @@
 <?php
 
+// In produzione non mostrare warning/errori grezzi a video.
+if (getenv('APP_DEBUG') === '1') {
+    ini_set('display_errors', '1');
+} else {
+    ini_set('display_errors', '0');
+}
+ini_set('log_errors', '1');
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    $use_secure_cookie = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    session_set_cookie_params(array(
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $use_secure_cookie,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ));
+    session_start();
+}
+
+function db_user_error_message($raw_error, $fallback = 'Operazione non completata.') {
+    $msg = trim((string)$raw_error);
+    if ($msg === '') {
+        return $fallback;
+    }
+
+    $msg = preg_replace('/^ERROR:\\s*/i', '', $msg);
+    $context_pos = stripos($msg, 'CONTEXT:');
+    if ($context_pos !== false) {
+        $msg = substr($msg, 0, $context_pos);
+    }
+    $msg = trim($msg);
+
+    if ($msg === '') {
+        return $fallback;
+    }
+    return $msg;
+}
+
 function db_connect() {
     $host = getenv('PGHOST') ? getenv('PGHOST') : 'localhost';
     $port = getenv('PGPORT') ? getenv('PGPORT') : '5432';
@@ -35,14 +74,18 @@ function db_exec($conn, $sql, $params = array()) {
     $stmt_idx = $stmt_idx + 1;
     $stmt_name = 'stmt_' . $stmt_idx;
 
-    $prep = pg_prepare($conn, $stmt_name, $sql);
+    $prep = @pg_prepare($conn, $stmt_name, $sql);
     if ($prep === false) {
-        throw new Exception(pg_last_error($conn));
+        $raw_error = pg_last_error($conn);
+        error_log('DB prepare error [' . $stmt_name . ']: ' . $raw_error . ' SQL=' . $sql);
+        throw new Exception(db_user_error_message($raw_error, 'Errore durante la preparazione della query.'));
     }
 
-    $res = pg_execute($conn, $stmt_name, $params);
+    $res = @pg_execute($conn, $stmt_name, $params);
     if ($res === false) {
-        throw new Exception(pg_last_error($conn));
+        $raw_error = pg_last_error($conn);
+        error_log('DB execute error [' . $stmt_name . ']: ' . $raw_error . ' SQL=' . $sql);
+        throw new Exception(db_user_error_message($raw_error));
     }
 
     return $res;
@@ -98,28 +141,24 @@ function get_param($name, $default = null) {
     return $default;
 }
 
-function auth_secret() {
-    $secret = getenv('APP_AUTH_SECRET');
-    if ($secret === false || $secret === '') {
-        $secret = 'aurora-outfit-change-me';
-    }
-    return $secret;
-}
-
-function auth_signature($uid, $role, $exp) {
-    $payload = (string)$uid . '|' . (string)$role . '|' . (string)$exp;
-    return hash_hmac('sha256', $payload, auth_secret());
+function empty_auth_state() {
+    return array('uid' => '', 'role' => '', 'exp' => '');
 }
 
 function issue_auth_state($uid, $role) {
-    $exp = time() + 21600; // 6 ore
     $state = array(
         'uid' => (string)$uid,
         'role' => strtoupper((string)$role),
-        'exp' => (string)$exp
+        'exp' => (string)(time() + 21600) // 6 ore
     );
-    $state['sig'] = auth_signature($state['uid'], $state['role'], $state['exp']);
+    $_SESSION['auth'] = $state;
+    session_regenerate_id(true);
     return $state;
+}
+
+function clear_auth_state() {
+    unset($_SESSION['auth']);
+    session_regenerate_id(true);
 }
 
 function is_valid_auth_state($state) {
@@ -130,7 +169,6 @@ function is_valid_auth_state($state) {
     $uid = isset($state['uid']) ? (string)$state['uid'] : '';
     $role = isset($state['role']) ? strtoupper((string)$state['role']) : '';
     $exp = isset($state['exp']) ? (string)$state['exp'] : '';
-    $sig = isset($state['sig']) ? (string)$state['sig'] : '';
 
     if ($uid === '' || !ctype_digit($uid)) {
         return false;
@@ -144,53 +182,31 @@ function is_valid_auth_state($state) {
     if ((int)$exp < time()) {
         return false;
     }
-    if ($sig === '') {
-        return false;
-    }
-
-    $expected = auth_signature($uid, $role, $exp);
-    return hash_equals($expected, $sig);
+    return true;
 }
 
 function current_state() {
-    $uid = get_param('uid', '');
-    $role = get_param('role', '');
-    $exp = get_param('exp', '');
-    $sig = get_param('sig', '');
-
-    $state = array(
-        'uid' => $uid,
-        'role' => strtoupper($role),
-        'exp' => $exp,
-        'sig' => $sig
-    );
-
-    if (!is_valid_auth_state($state)) {
-        return array('uid' => '', 'role' => '', 'exp' => '', 'sig' => '');
+    if (!isset($_SESSION['auth']) || !is_array($_SESSION['auth'])) {
+        return empty_auth_state();
     }
+
+    $state = $_SESSION['auth'];
+    if (!is_valid_auth_state($state)) {
+        clear_auth_state();
+        return empty_auth_state();
+    }
+    // Sliding expiration: rinnova la sessione ad ogni richiesta valida.
+    $state['exp'] = (string)(time() + 21600);
+    $_SESSION['auth'] = $state;
     return $state;
 }
 
 function state_query($state) {
-    $uid = isset($state['uid']) ? $state['uid'] : '';
-    $role = isset($state['role']) ? $state['role'] : '';
-    $exp = isset($state['exp']) ? $state['exp'] : '';
-    $sig = isset($state['sig']) ? $state['sig'] : '';
-    return
-        'uid=' . urlencode($uid) .
-        '&role=' . urlencode($role) .
-        '&exp=' . urlencode($exp) .
-        '&sig=' . urlencode($sig);
+    return '';
 }
 
 function state_hidden_inputs($state) {
-    if (!isset($state['uid']) || $state['uid'] === '') {
-        return;
-    }
-    echo '<input type="hidden" name="uid" value="' . h($state['uid']) . '">';
-    echo '<input type="hidden" name="role" value="' . h($state['role']) . '">';
-    echo '<input type="hidden" name="exp" value="' . h(isset($state['exp']) ? $state['exp'] : '') . '">';
-    echo '<input type="hidden" name="sig" value="' . h(isset($state['sig']) ? $state['sig'] : '') . '">';
+    return;
 }
 
 function require_manager($conn, $state) {
@@ -244,6 +260,15 @@ function get_manager_store_id($conn, $id_manager) {
 }
 
 function page_header($title, $state = null) {
+    $home_href = app_url('auth/index.php');
+    if ($state && isset($state['uid']) && isset($state['role']) && $state['uid'] !== '') {
+        if ($state['role'] === 'MANAGER') {
+            $home_href = app_url('manager/home.php');
+        } elseif ($state['role'] === 'CLIENTE') {
+            $home_href = app_url('cliente/home.php');
+        }
+    }
+
     echo '<!doctype html>';
     echo '<html lang="it">';
     echo '<head>';
@@ -264,15 +289,15 @@ function page_header($title, $state = null) {
     echo '<h1 class="h3 mb-0">' . h($title) . '</h1>';
     echo '</div>';
     echo '<div class="app-nav-links">';
-    echo '<a class="btn btn-outline-secondary btn-sm me-2" href="' . h(app_url('auth/index.php')) . '">Home</a>';
+    echo '<a class="btn btn-outline-secondary btn-sm me-2" href="' . h($home_href) . '">Home</a>';
     if ($state && isset($state['uid']) && isset($state['role']) && $state['uid'] !== '') {
         if ($state['role'] === 'MANAGER') {
-            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('manager/home.php')) . '?' . h(state_query($state)) . '">Dashboard Manager</a>';
+            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('manager/home.php')) . '">Dashboard Manager</a>';
         }
         if ($state['role'] === 'CLIENTE') {
-            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('cliente/home.php')) . '?' . h(state_query($state)) . '">Dashboard Cliente</a>';
+            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('cliente/home.php')) . '">Dashboard Cliente</a>';
         }
-        echo '<a class="btn btn-outline-danger btn-sm" href="' . h(app_url('auth/index.php')) . '">Logout</a>';
+        echo '<a class="btn btn-outline-danger btn-sm" href="' . h(app_url('auth/logout.php')) . '">Logout</a>';
     }
     echo '</div>';
     echo '</div>';
