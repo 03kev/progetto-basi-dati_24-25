@@ -171,12 +171,19 @@ function page_header($title, $state = null) {
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . '</title>';
     echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">';
+    echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
+    echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
+    echo '<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">';
+    echo '<link rel="stylesheet" href="' . h(app_url('shared/style.css')) . '">';
     echo '</head>';
-    echo '<body class="bg-light">';
-    echo '<div class="container py-4">';
-    echo '<div class="d-flex justify-content-between align-items-center mb-4">';
-    echo '<h1 class="h3 mb-0">' . h($title) . '</h1>';
+    echo '<body class="app-body">';
+    echo '<div class="container py-4 app-shell">';
+    echo '<div class="d-flex justify-content-between align-items-center mb-4 app-topbar">';
     echo '<div>';
+    echo '<div class="small text-uppercase text-muted fw-semibold">Aurora Outfit</div>';
+    echo '<h1 class="h3 mb-0">' . h($title) . '</h1>';
+    echo '</div>';
+    echo '<div class="app-nav-links">';
     echo '<a class="btn btn-outline-secondary btn-sm me-2" href="' . h(app_url('auth/index.php')) . '">Home</a>';
     if ($state && isset($state['uid']) && isset($state['role']) && $state['uid'] !== '') {
         if ($state['role'] === 'MANAGER') {

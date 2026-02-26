@@ -4,6 +4,13 @@ require_once __DIR__ . '/../shared/config.php';
 page_header('Aurora Outfit - Accesso');
 ?>
 
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <p class="mb-1 text-muted">Portale gestionale catena negozi</p>
+    <p class="mb-0">Accedi con il tuo profilo per gestire negozi, fornitori, ordini e acquisti clienti.</p>
+  </div>
+</div>
+
 <div class="row g-4">
   <div class="col-md-6">
     <div class="card shadow-sm">
