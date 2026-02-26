@@ -553,13 +553,37 @@ FOR EACH ROW
 EXECUTE FUNCTION fn_trg_blocca_modifiche_listino_negozio_chiuso();
 
 
--- =========================================================
--- NOTE IMPLEMENTATIVE
--- =========================================================
--- 1) Non viene creato un trigger per decrementare stock negozio o
---    aggiornare punti tessera su inserimento riga fattura:
---    la logica e centralizzata in sp_finalizza_fattura / sp_checkout_multi_negozio.
---
--- 2) Non viene creato trg_incrementa_stock_negozio_a_consegna:
---    la consegna e gestita da sp_conferma_consegna_ordine, che applica
---    gia l'incremento stock in modo atomico.
+-- ---------------------------------------------------------
+-- Blocca DELETE da listino se esistono ordini EMESSI
+-- che contengono quel prodotto per il negozio
+-- ---------------------------------------------------------
+DROP FUNCTION IF EXISTS fn_trg_blocca_delete_listino_con_ordini_emessi() CASCADE;
+CREATE OR REPLACE FUNCTION fn_trg_blocca_delete_listino_con_ordini_emessi()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM ordine_fornitore o
+    JOIN contiene c ON c.id_ordine = o.id
+    WHERE o.id_negozio = OLD.id_negozio
+      AND c.id_prodotto = OLD.id_prodotto
+      AND o.stato = 'EMESSO'
+  ) THEN
+    RAISE EXCEPTION
+      'Impossibile rimuovere prodotto % dal listino negozio %: presente in ordini EMESSI',
+      OLD.id_prodotto, OLD.id_negozio;
+  END IF;
+
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_blocca_delete_listino_con_ordini_emessi ON vende;
+CREATE TRIGGER trg_blocca_delete_listino_con_ordini_emessi
+BEFORE DELETE ON vende
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_blocca_delete_listino_con_ordini_emessi();
+
+
