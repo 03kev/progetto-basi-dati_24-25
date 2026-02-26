@@ -136,7 +136,7 @@ if ($err !== '') {
 <div class="alert alert-info">Negozio gestito: <strong><?php echo h($store_id); ?></strong></div>
 
 <div class="row g-4">
-  <div class="col-lg-6">
+  <div class="col-12">
     <div class="card shadow-sm">
       <div class="card-body">
         <h2 class="h6">Nuovo rifornimento</h2>
@@ -187,7 +187,7 @@ if ($err !== '') {
     </div>
   </div>
 
-  <div class="col-lg-6">
+  <div class="col-12">
     <div class="card shadow-sm">
       <div class="card-body">
         <h2 class="h6">Ordini del negozio</h2>
@@ -207,6 +207,7 @@ if ($err !== '') {
                 <td><?php echo h($o['stato']); ?></td>
                 <td><?php echo h($o['totale_importo']); ?></td>
                 <td>
+                  <a class="btn btn-sm btn-outline-primary mb-1" href="ordine_dettaglio.php?id_ordine=<?php echo h($o['id_ordine']); ?>">Dettaglio</a>
                   <?php if ($o['stato'] === 'EMESSO') { ?>
                     <form method="post">
                       <input type="hidden" name="action" value="consegna">
