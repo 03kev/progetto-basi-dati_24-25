@@ -258,7 +258,9 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 
 
-## Funzioni
+## Extra schema
+
+### Funzioni
 
 ###### Selezione fornitori e rifornimenti
 
@@ -344,7 +346,7 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 
 
-## Procedure
+### Procedure
 
 ###### Checkout, fatture, punti
 
@@ -436,7 +438,7 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 
 
-## Trigger
+### Trigger
 
 ###### Trigger: autenticazione e ruoli
 
@@ -496,7 +498,7 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 
 
-## Viste
+### Viste
 
 ###### Requisiti espliciti di traccia / reporting
 
@@ -521,6 +523,26 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 - `v_prodotti_disponibili_negozio`
 
     Catalogo prodotti disponibili per negozio attivo (solo quantità > 0), con prezzo e metadati prodotto.
+
+
+
+### Considerazioni
+
+###### Gestione rifornimento multi-prodotto e multi-fornitore (DB-first)
+
+L’operazione di rifornimento esposta al manager consente di selezionare più prodotti in un’unica azione. A livello di DB, tale operazione è gestita da una procedura che riceve in input un elenco di righe (prodotto, quantità) e, per ciascuna riga, seleziona automaticamente il fornitore più economico tra quelli con disponibilità sufficiente (tie-break deterministico su P.IVA). Le righe vengono quindi raggruppate per fornitore selezionato e il DB genera uno o più ordini `ORDINE_FORNITORE` (uno per ciascun fornitore coinvolto), inserendo le corrispondenti righe in `CONTIENE` con quantità e prezzo unitario. L’intera operazione è atomica: se anche una sola riga non è soddisfacibile, nessun ordine viene creato.
+
+###### Coerenza temporale delle disponibilità (impegno vs consegna)
+
+Per mantenere coerente la disponibilità nel tempo, distinguiamo tra “impegno” dello stock presso il fornitore e “arrivo” dello stock nel negozio. Alla creazione delle righe di un ordine in stato `EMESSO`, il DB decrementa la disponibilità del fornitore nella relazione FORNISCE (impegno dello stock). Solo alla conferma della consegna (transizione `EMESSO → CONSEGNATO`) lo stock viene incrementato nel negozio tramite `VENDE`. Questa separazione evita che lo stock risulti disponibile nel negozio prima della consegna e rende chiaro l’effetto di ogni evento sul magazzino.
+
+###### Policy SET NULL sulle intestazioni dei documenti
+
+Per preservare lo storico dei documenti anche in caso di rimozione di anagrafiche/account, adottiamo `ON DELETE SET NULL` solo sui riferimenti di intestazione di `FATTURA` e `ORDINE_FORNITORE` (cliente, negozio, fornitore). In questo modo fatture e ordini restano consultabili e consistenti nelle loro righe, mentre l’intestazione può risultare `NULL` e viene interpretata come “anagrafica eliminata”. Al contrario, su righe documento e tabelle di associazione non adottiamo `SET NUL`L, evitando record orfani o privi di significato.
+
+
+
+
 
 
 
