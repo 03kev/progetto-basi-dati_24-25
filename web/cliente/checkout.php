@@ -37,64 +37,12 @@ function build_tp_riga_checkout_array_literal($text) {
     return '{' . implode(',', $elements) . '}';
 }
 
-function build_tp_punti_checkout_array_literal($text) {
-    $trimmed_all = trim((string)$text);
-    if ($trimmed_all === '') {
-        return null;
-    }
-
-    $lines = preg_split('/\r\n|\r|\n/', $trimmed_all);
-    $elements = array();
-    $seen = array();
-
-    foreach ($lines as $line) {
-        $trimmed = trim($line);
-        if ($trimmed === '') {
-            continue;
-        }
-
-        $parts = explode(',', $trimmed);
-        if (count($parts) !== 2) {
-            throw new Exception('Formato punti non valido. Usa: id_negozio,punti_da_usare');
-        }
-
-        $id_negozio = trim($parts[0]);
-        $punti = trim($parts[1]);
-
-        if (!ctype_digit($id_negozio) || !ctype_digit($punti)) {
-            throw new Exception('ID negozio e punti devono essere numerici.');
-        }
-
-        $id_negozio_i = (int)$id_negozio;
-        $punti_i = (int)$punti;
-
-        if ($id_negozio_i <= 0) {
-            throw new Exception('ID negozio non valido nella configurazione punti.');
-        }
-        if (!in_array($punti_i, array(0, 100, 200, 300), true)) {
-            throw new Exception('Punti da usare non validi. Ammessi: 0,100,200,300.');
-        }
-        if (isset($seen[$id_negozio_i])) {
-            throw new Exception('Configurazione punti duplicata per negozio ' . $id_negozio_i . '.');
-        }
-        $seen[$id_negozio_i] = true;
-
-        $elements[] = '"(' . $id_negozio_i . ',' . $punti_i . ')"';
-    }
-
-    if (count($elements) === 0) {
-        return null;
-    }
-
-    return '{' . implode(',', $elements) . '}';
-}
-
 $state = current_state();
 $conn = db_connect();
 $msg = '';
 $err = '';
 $righe_text = (string)get_param('righe_checkout', '');
-$punti_text = (string)get_param('punti_per_negozio', '');
+$punti_da_usare_text = (string)get_param('punti_da_usare', '0');
 
 if (!require_cliente($conn, $state)) {
     page_header('Accesso negato');
@@ -110,17 +58,23 @@ $filtro_negozio = (string)get_param('filtro_negozio', '');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $array_righe = build_tp_riga_checkout_array_literal($righe_text);
-        $array_punti = build_tp_punti_checkout_array_literal($punti_text);
+        if (!ctype_digit($punti_da_usare_text)) {
+            throw new Exception('Punti da usare non validi.');
+        }
+        $punti_da_usare = (int)$punti_da_usare_text;
+        if (!in_array($punti_da_usare, array(0, 100, 200, 300), true)) {
+            throw new Exception('Punti da usare non validi. Ammessi: 0,100,200,300.');
+        }
 
         db_exec(
             $conn,
-            'CALL catena.sp_checkout_multi_negozio($1, $2::catena.tp_riga_checkout[], $3::catena.tp_punti_checkout[])',
-            array($state['uid'], $array_righe, $array_punti)
+            'CALL catena.sp_checkout_multi_negozio($1, $2::catena.tp_riga_checkout[], $3::integer)',
+            array($state['uid'], $array_righe, $punti_da_usare)
         );
 
-        $msg = 'Checkout multi-negozio completato con successo.';
+        $msg = 'Acquisto completato con successo.';
         $righe_text = '';
-        $punti_text = '';
+        $punti_da_usare_text = '0';
     } catch (Exception $e) {
         $err = 'Errore checkout: ' . $e->getMessage();
     }
@@ -132,6 +86,20 @@ $res_s = db_exec(
     array($state['uid'])
 );
 $sconti = db_fetch_all_assoc($res_s);
+$punti_labels = array();
+foreach ($sconti as $s) {
+    $punti_soglia = (int)$s['punti_soglia'];
+    $punti_labels[(string)$punti_soglia] = $punti_soglia . ' punti (' . (int)$s['sconto_percentuale'] . '%)';
+}
+if (!isset($punti_labels['0'])) {
+    $punti_labels['0'] = '0 punti (0%)';
+}
+$punti_values = array_map('intval', array_keys($punti_labels));
+sort($punti_values, SORT_NUMERIC);
+$punti_da_usare_selected = ctype_digit($punti_da_usare_text) ? (int)$punti_da_usare_text : 0;
+if (!in_array($punti_da_usare_selected, $punti_values, true)) {
+    $punti_da_usare_selected = 0;
+}
 
 if ($filtro_negozio !== '' && ctype_digit($filtro_negozio) && (int)$filtro_negozio > 0) {
     $res_prod = db_exec(
@@ -153,7 +121,7 @@ if ($filtro_negozio !== '' && ctype_digit($filtro_negozio) && (int)$filtro_negoz
 }
 $prodotti = db_fetch_all_assoc($res_prod);
 
-page_header('Cliente - Checkout Multi-Negozio', $state);
+page_header('Cliente - Acquista', $state);
 
 if ($msg !== '') {
     echo '<div class="alert alert-success">' . h($msg) . '</div>';
@@ -165,15 +133,16 @@ if ($err !== '') {
 
 <div class="card shadow-sm mb-4">
   <div class="card-body">
-    <h2 class="h6">Nuovo acquisto (multi-negozio)</h2>
+    <h2 class="h6">Acquista</h2>
     <p class="small text-muted mb-2">
       Seleziona i prodotti dalla tabella in basso con <strong>Aggiungi</strong>, poi regola le quantità nelle righe checkout.
     </p>
     <p class="small text-muted">
-      Punti (opzionale): una per riga nel formato <code>id_negozio,punti</code> con punti in {0,100,200,300}.
+      Seleziona i punti da usare una sola volta: lo sconto viene applicato all'intero carrello.
     </p>
     <form method="post" id="checkout-form">
       <textarea name="righe_checkout" id="righe_checkout_hidden" class="d-none" required><?php echo h($righe_text); ?></textarea>
+      <input type="hidden" name="punti_da_usare" id="punti_da_usare_hidden" value="<?php echo h($punti_da_usare_selected); ?>">
       <div class="row g-3">
         <div class="col-lg-7">
           <label class="form-label">Righe checkout selezionate</label>
@@ -199,8 +168,12 @@ if ($err !== '') {
           </div>
         </div>
         <div class="col-lg-5">
-          <label class="form-label">Punti per negozio (opzionale)</label>
-          <textarea class="form-control mb-3" name="punti_per_negozio" rows="5" placeholder="1,100&#10;2,0"><?php echo h($punti_text); ?></textarea>
+          <label class="form-label">Punti da usare sul carrello (opzionale)</label>
+          <select id="punti_carrello_select" class="form-select mb-3">
+            <?php foreach ($punti_values as $pv) { ?>
+              <option value="<?php echo h($pv); ?>" <?php echo $pv === $punti_da_usare_selected ? 'selected' : ''; ?>><?php echo h($punti_labels[(string)$pv]); ?></option>
+            <?php } ?>
+          </select>
           <div class="small text-muted">
             Sconti attualmente disponibili sul tuo saldo:
             <?php foreach ($sconti as $i => $s) { ?>
@@ -210,7 +183,7 @@ if ($err !== '') {
           </div>
         </div>
       </div>
-      <button class="btn btn-success mt-3" type="submit">Conferma checkout</button>
+      <button class="btn btn-success mt-3" type="submit">Conferma acquisto</button>
     </form>
   </div>
 </div>
@@ -273,8 +246,11 @@ if ($err !== '') {
   var cart = {};
   var tableBody = document.querySelector('#tabella-righe-checkout tbody');
   var hiddenRighe = document.getElementById('righe_checkout_hidden');
+  var hiddenPuntiDaUsare = document.getElementById('punti_da_usare_hidden');
   var form = document.getElementById('checkout-form');
   var emptyRow = document.getElementById('checkout-empty-row');
+  var pointsSelect = document.getElementById('punti_carrello_select');
+  var allowedPointValues = <?php echo json_encode(array_values($punti_values)); ?>;
 
   function formatEuro(value) {
     var num = Number(value);
@@ -300,7 +276,15 @@ if ($err !== '') {
     return q;
   }
 
-  function syncHiddenField() {
+  function normalizePoints(points) {
+    var p = parseInt(points, 10);
+    if (Number.isNaN(p) || allowedPointValues.indexOf(p) === -1) {
+      return 0;
+    }
+    return p;
+  }
+
+  function syncHiddenRigheField() {
     var lines = [];
     Object.keys(cart).forEach(function (key) {
       var item = cart[key];
@@ -309,13 +293,19 @@ if ($err !== '') {
     hiddenRighe.value = lines.join('\n');
   }
 
+  function syncHiddenPuntiField() {
+    var selectedPoints = normalizePoints(pointsSelect ? pointsSelect.value : '0');
+    hiddenPuntiDaUsare.value = String(selectedPoints);
+  }
+
   function renderCart() {
     var keys = Object.keys(cart);
     tableBody.innerHTML = '';
 
     if (keys.length === 0) {
       tableBody.appendChild(emptyRow);
-      syncHiddenField();
+      syncHiddenRigheField();
+      syncHiddenPuntiField();
       return;
     }
 
@@ -335,7 +325,8 @@ if ($err !== '') {
       tableBody.appendChild(tr);
     });
 
-    syncHiddenField();
+    syncHiddenRigheField();
+    syncHiddenPuntiField();
   }
 
   function upsertItem(item, qtyToAdd) {
@@ -399,8 +390,16 @@ if ($err !== '') {
     }
   });
 
+  if (pointsSelect) {
+    pointsSelect.addEventListener('change', function () {
+      pointsSelect.value = String(normalizePoints(pointsSelect.value));
+      syncHiddenPuntiField();
+    });
+  }
+
   form.addEventListener('submit', function (event) {
-    syncHiddenField();
+    syncHiddenRigheField();
+    syncHiddenPuntiField();
     if (hiddenRighe.value.trim() === '') {
       event.preventDefault();
       alert('Seleziona almeno un prodotto prima di confermare il checkout.');
@@ -436,6 +435,11 @@ if ($err !== '') {
         disponibilita: tr.getAttribute('data-disponibilita') || '0'
       }, quantita);
     });
+  }
+
+  var initialPuntiDaUsare = (hiddenPuntiDaUsare ? hiddenPuntiDaUsare.value : '').trim();
+  if (initialPuntiDaUsare !== '' && pointsSelect) {
+    pointsSelect.value = String(normalizePoints(initialPuntiDaUsare));
   }
 
   renderCart();

@@ -31,14 +31,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db_exec(
                 $conn,
                 'CALL catena.sp_crea_prodotto($1, $2, $3)',
-                array(get_param('nome'), get_param('descrizione'), get_param('immagine_url'))
+                array(get_param('nome'), get_param('descrizione'), null)
             );
             $msg = 'Prodotto creato.';
         } elseif ($action === 'update_prodotto') {
+            $id_prodotto = (int)get_param('id_prodotto');
+            $res_url = db_exec(
+                $conn,
+                'SELECT immagine_url FROM catena.prodotto WHERE id = $1',
+                array($id_prodotto)
+            );
+            $row_url = pg_fetch_array($res_url, null, PGSQL_ASSOC);
+            pg_free_result($res_url);
+            if (!$row_url) {
+                throw new Exception('Prodotto non trovato.');
+            }
+
             db_exec(
                 $conn,
                 'CALL catena.sp_aggiorna_prodotto($1, $2, $3, $4)',
-                array(get_param('id_prodotto'), get_param('nome'), get_param('descrizione'), get_param('immagine_url'))
+                array($id_prodotto, get_param('nome'), get_param('descrizione'), $row_url['immagine_url'])
             );
             $msg = 'Prodotto aggiornato.';
         } elseif ($action === 'listino') {
@@ -48,6 +60,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 array($store_id, get_param('id_prodotto'), get_param('prezzo'), get_param('quantita_delta'))
             );
             $msg = 'Listino negozio aggiornato.';
+        } elseif ($action === 'remove_listino') {
+            $id_prodotto = (int)get_param('id_prodotto');
+            $res_q = db_exec(
+                $conn,
+                'SELECT quantita FROM catena.vende WHERE id_negozio = $1 AND id_prodotto = $2',
+                array($store_id, $id_prodotto)
+            );
+            $row_q = pg_fetch_array($res_q, null, PGSQL_ASSOC);
+            pg_free_result($res_q);
+            if (!$row_q) {
+                throw new Exception('Prodotto non presente nel listino del negozio.');
+            }
+            if ((int)$row_q['quantita'] !== 0) {
+                throw new Exception('Puoi rimuovere dal listino solo prodotti con quantita 0.');
+            }
+
+            db_exec(
+                $conn,
+                'DELETE FROM catena.vende WHERE id_negozio = $1 AND id_prodotto = $2',
+                array($store_id, $id_prodotto)
+            );
+            $msg = 'Prodotto rimosso dal listino del negozio.';
         }
     } catch (Exception $e) {
         $err = 'Errore: ' . $e->getMessage();
@@ -56,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $res_prod = db_exec(
     $conn,
-    'SELECT id, nome, descrizione, immagine_url FROM catena.prodotto ORDER BY id',
+    'SELECT id, nome, descrizione FROM catena.prodotto ORDER BY id',
     array()
 );
 $prodotti = db_fetch_all_assoc($res_prod);
@@ -93,7 +127,6 @@ if ($err !== '') {
           <input type="hidden" name="action" value="create_prodotto">
           <input class="form-control mb-2" type="text" name="nome" placeholder="Nome prodotto" required>
           <textarea class="form-control mb-2" name="descrizione" placeholder="Descrizione"></textarea>
-          <input class="form-control mb-2" type="text" name="immagine_url" placeholder="URL immagine">
           <button class="btn btn-primary" type="submit">Crea</button>
         </form>
       </div>
@@ -119,7 +152,7 @@ if ($err !== '') {
         <h2 class="h6">Prodotti</h2>
         <div class="table-responsive">
           <table class="table table-striped table-bordered">
-            <thead><tr><th>ID</th><th>Nome</th><th>Descrizione</th><th>URL</th><th>Salva</th></tr></thead>
+            <thead><tr><th>ID</th><th>Nome</th><th>Descrizione</th><th>Salva</th></tr></thead>
             <tbody>
             <?php foreach ($prodotti as $p) { ?>
               <tr>
@@ -127,7 +160,6 @@ if ($err !== '') {
                   <td><?php echo h($p['id']); ?></td>
                   <td><input class="form-control form-control-sm" type="text" name="nome" value="<?php echo h($p['nome']); ?>" required></td>
                   <td><input class="form-control form-control-sm" type="text" name="descrizione" value="<?php echo h($p['descrizione']); ?>"></td>
-                  <td><input class="form-control form-control-sm" type="text" name="immagine_url" value="<?php echo h($p['immagine_url']); ?>"></td>
                   <td>
                     <input type="hidden" name="action" value="update_prodotto">
                     <input type="hidden" name="id_prodotto" value="<?php echo h($p['id']); ?>">
@@ -147,7 +179,7 @@ if ($err !== '') {
         <h2 class="h6">Listino negozio corrente</h2>
         <div class="table-responsive">
           <table class="table table-bordered table-striped">
-            <thead><tr><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Quantita</th></tr></thead>
+            <thead><tr><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Quantita</th><th>Azione</th></tr></thead>
             <tbody>
             <?php foreach ($listino as $r) { ?>
               <tr>
@@ -155,6 +187,17 @@ if ($err !== '') {
                 <td><?php echo h($r['nome']); ?></td>
                 <td><?php echo h($r['prezzo']); ?></td>
                 <td><?php echo h($r['quantita']); ?></td>
+                <td>
+                  <?php if ((int)$r['quantita'] === 0) { ?>
+                    <form method="post" class="mb-0">
+                      <input type="hidden" name="action" value="remove_listino">
+                      <input type="hidden" name="id_prodotto" value="<?php echo h($r['id_prodotto']); ?>">
+                      <button class="btn btn-sm btn-outline-danger" type="submit">Rimuovi</button>
+                    </form>
+                  <?php } else { ?>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled>Solo qta 0</button>
+                  <?php } ?>
+                </td>
               </tr>
             <?php } ?>
             </tbody>
@@ -168,4 +211,3 @@ if ($err !== '') {
 <?php
 pg_close($conn);
 page_footer();
-

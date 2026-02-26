@@ -24,7 +24,7 @@ page_header('Dashboard Cliente', $state);
 
 <div class="row g-3">
   <div class="col-md-6"><a class="btn btn-success w-100" href="catalogo.php">Visualizza Prodotti Disponibili</a></div>
-  <div class="col-md-6"><a class="btn btn-success w-100" href="checkout.php">Checkout Multi-Negozio</a></div>
+  <div class="col-md-6"><a class="btn btn-success w-100" href="checkout.php">Acquista</a></div>
   <div class="col-md-6"><a class="btn btn-success w-100" href="storico_ordini.php">Storico Ordini</a></div>
   <div class="col-md-6"><a class="btn btn-success w-100" href="tessera.php">Saldo Punti Tessera</a></div>
   <div class="col-md-6"><a class="btn btn-success w-100" href="password.php">Cambia Password</a></div>

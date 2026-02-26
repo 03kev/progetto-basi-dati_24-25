@@ -99,6 +99,58 @@ BEFORE INSERT OR UPDATE OF id ON manager
 FOR EACH ROW
 EXECUTE FUNCTION fn_trg_manager_non_cliente();
 
+-- ---------------------------------------------------------
+-- Vincolo 1:1 totale lato manager: ogni manager deve avere
+-- un negozio associato (controllo deferred a fine transazione)
+-- ---------------------------------------------------------
+DROP FUNCTION IF EXISTS fn_trg_ck_manager_has_negozio() CASCADE;
+CREATE OR REPLACE FUNCTION fn_trg_ck_manager_has_negozio()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_id_manager INTEGER;
+BEGIN
+  IF TG_TABLE_NAME = 'manager' THEN
+    v_id_manager := COALESCE(NEW.id, OLD.id);
+  ELSIF TG_TABLE_NAME = 'negozio' THEN
+    -- Su negozio controlliamo il manager "precedente":
+    -- in caso di riassegnazione, puo restare orfano.
+    v_id_manager := COALESCE(OLD.id_manager, NEW.id_manager);
+  ELSE
+    RETURN NULL;
+  END IF;
+
+  IF v_id_manager IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM negozio n
+    WHERE n.id_manager = v_id_manager
+  ) THEN
+    RAISE EXCEPTION 'Vincolo 1:1 violato: manager % senza negozio associato', v_id_manager;
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_ck_manager_has_negozio_on_manager ON manager;
+CREATE CONSTRAINT TRIGGER trg_ck_manager_has_negozio_on_manager
+AFTER INSERT OR UPDATE OR DELETE ON manager
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ck_manager_has_negozio();
+
+DROP TRIGGER IF EXISTS trg_ck_manager_has_negozio_on_negozio ON negozio;
+CREATE CONSTRAINT TRIGGER trg_ck_manager_has_negozio_on_negozio
+AFTER UPDATE OF id_manager OR DELETE ON negozio
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ck_manager_has_negozio();
+
 -- =========================================================
 -- 2) Trigger chiusura logica negozio
 -- =========================================================

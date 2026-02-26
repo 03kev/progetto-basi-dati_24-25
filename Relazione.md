@@ -358,7 +358,7 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 ###### Checkout, fatture, punti
 
-- `sp_checkout_multi_negozio(id_cliente INT, righe tp_riga_checkout[], punti_per_negozio tp_punti_checkout[] DEFAULT NULL)`
+- `sp_checkout_multi_negozio(id_cliente INT, righe tp_riga_checkout[], punti_da_usare INT DEFAULT 0)`
 
     Checkout DB-first: spezza un carrello multi-negozio in più fatture (una per negozio), inserisce le righe e finalizza ogni fattura applicando (se fornito) lo sconto scelto tramite punti.
 
@@ -465,6 +465,14 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 - `trg_manager_non_cliente — su manager — BEFORE INSERT OR UPDATE OF id`
 
     Complementare al precedente: impedisce che lo stesso id sia contemporaneamente presente anche in cliente.
+    
+- `trg_ck_manager_has_negozio_on_manager — su manager — CONSTRAINT TRIGGER AFTER INSERT OR UPDATE OR DELETE (DEFERRABLE INITIALLY DEFERRED)`
+
+    Verifica a fine transazione che ogni manager abbia un negozio associato (esiste almeno un record negozio con id_manager = manager.id); se no, solleva eccezione e annulla la transazione.
+    
+- `fn_trg_ck_manager_has_negozio() RETURNS TRIGGER`
+
+    Constraint-trigger function che verifica il vincolo “ogni manager deve avere un negozio associato”: controlla che esista almeno un record negozio con id_manager = (NEW.id o OLD.id) e solleva eccezione se il manager risulta “orfano”. 
 
 ###### Trigger: negozio (chiusura logica + blocchi operativi)
 

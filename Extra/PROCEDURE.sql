@@ -304,25 +304,36 @@ END;
 $$;
 
 DROP PROCEDURE IF EXISTS sp_checkout_multi_negozio(INTEGER, tp_riga_checkout[], tp_punti_checkout[]);
+DROP PROCEDURE IF EXISTS sp_checkout_multi_negozio(INTEGER, tp_riga_checkout[], INTEGER);
 CREATE OR REPLACE PROCEDURE sp_checkout_multi_negozio(
   p_id_cliente INTEGER,
   p_righe_con_negozio tp_riga_checkout[],
-  p_punti_da_usare_per_negozio tp_punti_checkout[] DEFAULT NULL
+  p_punti_da_usare INTEGER DEFAULT 0
 )
 LANGUAGE plpgsql
 AS $$
 DECLARE
   v_riga tp_riga_checkout;
-  v_punti_cfg tp_punti_checkout;
   v_negozi INTEGER[] := ARRAY[]::INTEGER[];
   v_id_negozio INTEGER;
-  v_count_punti INTEGER;
-  v_punti_da_usare INTEGER;
   v_id_fattura INTEGER;
   v_prezzo NUMERIC(12,2);
   v_stock INTEGER;
   v_quantita_gia INTEGER;
   v_attivo BOOLEAN;
+  v_punti_da_usare_globale INTEGER := 0;
+  v_id_fatture INTEGER[] := ARRAY[]::INTEGER[];
+  v_idx INTEGER;
+  v_totale_lordo_globale NUMERIC(12,2) := 0;
+  v_totale_pagato_globale NUMERIC(12,2) := 0;
+  v_sconto_percentuale SMALLINT := 0;
+  v_sconto_euro_globale NUMERIC(12,2) := 0;
+  v_sconto_residuo NUMERIC(12,2) := 0;
+  v_fattura_lordo NUMERIC(12,2) := 0;
+  v_fattura_sconto NUMERIC(12,2) := 0;
+  v_fattura_pagato NUMERIC(12,2) := 0;
+  v_saldo_corrente INTEGER;
+  v_punti_maturati INTEGER;
 BEGIN
   IF p_id_cliente IS NULL THEN
     RAISE EXCEPTION 'id_cliente obbligatorio';
@@ -351,6 +362,27 @@ BEGIN
     END IF;
   END LOOP;
 
+  v_punti_da_usare_globale := COALESCE(p_punti_da_usare, 0);
+  IF v_punti_da_usare_globale NOT IN (0, 100, 200, 300) THEN
+    RAISE EXCEPTION 'Punti da usare non validi: %, ammessi {0,100,200,300}', v_punti_da_usare_globale;
+  END IF;
+
+  IF v_punti_da_usare_globale > 0 THEN
+    SELECT t.saldo_punti
+    INTO v_saldo_corrente
+    FROM tessera t
+    WHERE t.id_cliente = p_id_cliente
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Cliente % senza tessera: non posso usare punti', p_id_cliente;
+    END IF;
+
+    IF v_saldo_corrente < v_punti_da_usare_globale THEN
+      RAISE EXCEPTION 'Punti insufficienti: saldo %, richiesti %', v_saldo_corrente, v_punti_da_usare_globale;
+    END IF;
+  END IF;
+
   FOREACH v_id_negozio IN ARRAY v_negozi LOOP
     SELECT n.attivo
     INTO v_attivo
@@ -364,21 +396,6 @@ BEGIN
 
     IF v_attivo = FALSE THEN
       RAISE EXCEPTION 'Negozio % non attivo: checkout bloccato', v_id_negozio;
-    END IF;
-
-    v_punti_da_usare := 0;
-    v_count_punti := 0;
-    IF p_punti_da_usare_per_negozio IS NOT NULL AND array_length(p_punti_da_usare_per_negozio, 1) IS NOT NULL THEN
-      FOREACH v_punti_cfg IN ARRAY p_punti_da_usare_per_negozio LOOP
-        IF v_punti_cfg.id_negozio = v_id_negozio THEN
-          v_count_punti := v_count_punti + 1;
-          v_punti_da_usare := COALESCE(v_punti_cfg.punti_da_usare, 0);
-        END IF;
-      END LOOP;
-    END IF;
-
-    IF v_count_punti > 1 THEN
-      RAISE EXCEPTION 'Configurazione punti duplicata per negozio %', v_id_negozio;
     END IF;
 
     INSERT INTO fattura(
@@ -398,10 +415,10 @@ BEGIN
       0,
       0,
       0
-    );
+    )
+    RETURNING id INTO v_id_fattura;
 
-    SELECT currval(pg_get_serial_sequence('fattura', 'id'))::INTEGER
-    INTO v_id_fattura;
+    v_id_fatture := array_append(v_id_fatture, v_id_fattura);
 
     FOREACH v_riga IN ARRAY p_righe_con_negozio LOOP
       IF v_riga.id_negozio = v_id_negozio THEN
@@ -439,9 +456,98 @@ BEGIN
         END IF;
       END IF;
     END LOOP;
-
-    CALL sp_finalizza_fattura(v_id_fattura, v_punti_da_usare);
   END LOOP;
+
+  IF array_length(v_id_fatture, 1) IS NULL THEN
+    RAISE EXCEPTION 'Carrello vuoto';
+  END IF;
+
+  SELECT COALESCE(SUM(c.quantita * c.prezzo_unitario), 0)::NUMERIC(12,2)
+  INTO v_totale_lordo_globale
+  FROM comprato c
+  WHERE c.id_fattura = ANY(v_id_fatture);
+
+  v_sconto_percentuale := fn_sconto_da_punti(v_punti_da_usare_globale);
+  v_sconto_euro_globale := ROUND(v_totale_lordo_globale * (v_sconto_percentuale::NUMERIC / 100.0), 2);
+
+  IF v_sconto_euro_globale > 100.00 THEN
+    v_sconto_euro_globale := 100.00;
+  END IF;
+
+  IF v_sconto_euro_globale > v_totale_lordo_globale THEN
+    v_sconto_euro_globale := v_totale_lordo_globale;
+  END IF;
+
+  v_totale_pagato_globale := v_totale_lordo_globale - v_sconto_euro_globale;
+  v_sconto_residuo := v_sconto_euro_globale;
+
+  FOR v_idx IN array_lower(v_id_fatture, 1)..array_upper(v_id_fatture, 1) LOOP
+    SELECT COALESCE(SUM(c.quantita * c.prezzo_unitario), 0)::NUMERIC(12,2)
+    INTO v_fattura_lordo
+    FROM comprato c
+    WHERE c.id_fattura = v_id_fatture[v_idx];
+
+    IF v_totale_lordo_globale > 0 THEN
+      IF v_idx = array_upper(v_id_fatture, 1) THEN
+        v_fattura_sconto := v_sconto_residuo;
+      ELSE
+        v_fattura_sconto := ROUND(v_sconto_euro_globale * (v_fattura_lordo / v_totale_lordo_globale), 2);
+        IF v_fattura_sconto > v_sconto_residuo THEN
+          v_fattura_sconto := v_sconto_residuo;
+        END IF;
+      END IF;
+    ELSE
+      v_fattura_sconto := 0;
+    END IF;
+
+    IF v_fattura_sconto > v_fattura_lordo THEN
+      v_fattura_sconto := v_fattura_lordo;
+    END IF;
+
+    v_fattura_pagato := v_fattura_lordo - v_fattura_sconto;
+    v_sconto_residuo := v_sconto_residuo - v_fattura_sconto;
+
+    UPDATE fattura f
+    SET sconto_percentuale = v_sconto_percentuale,
+        punti_usati = CASE
+          WHEN v_idx = array_lower(v_id_fatture, 1) THEN v_punti_da_usare_globale
+          ELSE 0
+        END,
+        totale_lordo = v_fattura_lordo,
+        totale_pagato = v_fattura_pagato
+    WHERE f.id = v_id_fatture[v_idx];
+
+    FOR v_riga IN
+      SELECT f.id_negozio, c.id_prodotto, c.quantita
+      FROM fattura f
+      JOIN comprato c ON c.id_fattura = f.id
+      WHERE f.id = v_id_fatture[v_idx]
+    LOOP
+      UPDATE vende v
+      SET quantita = v.quantita - v_riga.quantita
+      WHERE v.id_negozio = v_riga.id_negozio
+        AND v.id_prodotto = v_riga.id_prodotto
+        AND v.quantita >= v_riga.quantita;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Stock insufficiente per negozio %, prodotto %',
+          v_riga.id_negozio, v_riga.id_prodotto;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  SELECT t.saldo_punti
+  INTO v_saldo_corrente
+  FROM tessera t
+  WHERE t.id_cliente = p_id_cliente
+  FOR UPDATE;
+
+  IF FOUND THEN
+    v_punti_maturati := fn_punti_da_totale(v_totale_pagato_globale);
+    UPDATE tessera t
+    SET saldo_punti = t.saldo_punti - v_punti_da_usare_globale + v_punti_maturati
+    WHERE t.id_cliente = p_id_cliente;
+  END IF;
 END;
 $$;
 

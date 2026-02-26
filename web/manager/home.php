@@ -28,7 +28,7 @@ page_header('Dashboard Manager', $state);
 
 <div class="row g-3">
   <div class="col-md-4"><a class="btn btn-primary w-100" href="profilo.php">Profilo Manager</a></div>
-  <div class="col-md-4"><a class="btn btn-primary w-100" href="managers.php">Gestione Manager</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="managers.php">Gestione Managers</a></div>
   <div class="col-md-4"><a class="btn btn-primary w-100" href="clienti.php">Gestione Clienti</a></div>
   <div class="col-md-4"><a class="btn btn-primary w-100" href="negozi.php">Gestione Negozi</a></div>
   <div class="col-md-4"><a class="btn btn-primary w-100" href="prodotti.php">Gestione Prodotti/Listino</a></div>

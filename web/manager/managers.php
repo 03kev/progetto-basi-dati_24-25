@@ -85,7 +85,7 @@ $res_m = db_exec(
 );
 $managers = db_fetch_all_assoc($res_m);
 
-page_header('Manager - Gestione Manager', $state);
+page_header('Manager - Gestione Managers', $state);
 
 if ($msg !== '') {
     echo '<div class="alert alert-success">' . h($msg) . '</div>';
