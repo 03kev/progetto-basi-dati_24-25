@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ZoD1AqlvldWEJ8x6eFFF8CjAKwgBwaTFqyNHXcJjZ13aMfKIC48HKNU5tAnvbkx
+\restrict iZ9dygHAHPoKsLJEMsUuPZEzskgWlHOL6US53f4hngI1fQUAE9FZRiXrVjPP1RZ
 
 -- Dumped from database version 18.1 (Postgres.app)
 -- Dumped by pg_dump version 18.1 (Postgres.app)
@@ -111,6 +111,33 @@ $$;
 
 
 ALTER FUNCTION catena.fn_cliente_ha_tessera(p_id_cliente integer) OWNER TO postgres;
+
+--
+-- Name: fn_fatture_cliente(integer); Type: FUNCTION; Schema: catena; Owner: postgres
+--
+
+CREATE FUNCTION catena.fn_fatture_cliente(p_id_cliente integer) RETURNS TABLE(id_fattura integer, id_cliente integer, id_negozio integer, data_emissione date, sconto_percentuale smallint, punti_usati integer, totale_lordo numeric, totale_pagato numeric)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    f.id,
+    f.id_cliente,
+    f.id_negozio,
+    f.data_emissione,
+    f.sconto_percentuale,
+    f.punti_usati,
+    f.totale_lordo,
+    f.totale_pagato
+  FROM fattura f
+  WHERE f.id_cliente = p_id_cliente
+  ORDER BY f.data_emissione DESC, f.id DESC;
+END;
+$$;
+
+
+ALTER FUNCTION catena.fn_fatture_cliente(p_id_cliente integer) OWNER TO postgres;
 
 --
 -- Name: fn_fatture_negozio(integer); Type: FUNCTION; Schema: catena; Owner: postgres
@@ -432,6 +459,32 @@ $$;
 
 
 ALTER FUNCTION catena.fn_punti_da_totale(p_totale_pagato numeric) OWNER TO postgres;
+
+--
+-- Name: fn_righe_fattura(integer); Type: FUNCTION; Schema: catena; Owner: postgres
+--
+
+CREATE FUNCTION catena.fn_righe_fattura(p_id_fattura integer) RETURNS TABLE(id_fattura integer, id_prodotto integer, nome_prodotto character varying, quantita integer, prezzo_unitario numeric, subtotale numeric)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    c.id_fattura,
+    c.id_prodotto,
+    p.nome,
+    c.quantita,
+    c.prezzo_unitario,
+    (c.quantita * c.prezzo_unitario)::NUMERIC(12,2) AS subtotale
+  FROM comprato c
+  JOIN prodotto p ON p.id = c.id_prodotto
+  WHERE c.id_fattura = p_id_fattura
+  ORDER BY c.id_prodotto;
+END;
+$$;
+
+
+ALTER FUNCTION catena.fn_righe_fattura(p_id_fattura integer) OWNER TO postgres;
 
 --
 -- Name: fn_saldo_punti_cliente(integer); Type: FUNCTION; Schema: catena; Owner: postgres
@@ -1069,6 +1122,32 @@ $$;
 
 
 ALTER PROCEDURE catena.sp_aggiorna_manager(IN p_id_manager integer, IN p_nome character varying, IN p_email character varying, IN p_telefono character varying) OWNER TO postgres;
+
+--
+-- Name: sp_aggiorna_negozio(integer, text, text); Type: PROCEDURE; Schema: catena; Owner: postgres
+--
+
+CREATE PROCEDURE catena.sp_aggiorna_negozio(IN p_id_negozio integer, IN p_indirizzo text, IN p_orario text)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF p_id_negozio IS NULL OR p_indirizzo IS NULL THEN
+    RAISE EXCEPTION 'Parametri obbligatori mancanti';
+  END IF;
+
+  UPDATE negozio n
+  SET indirizzo = p_indirizzo,
+      orario = p_orario
+  WHERE n.id = p_id_negozio;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Negozio % inesistente', p_id_negozio;
+  END IF;
+END;
+$$;
+
+
+ALTER PROCEDURE catena.sp_aggiorna_negozio(IN p_id_negozio integer, IN p_indirizzo text, IN p_orario text) OWNER TO postgres;
 
 --
 -- Name: sp_aggiorna_prodotto(integer, character varying, text, text); Type: PROCEDURE; Schema: catena; Owner: postgres
@@ -2739,7 +2818,7 @@ COPY catena.vende (id_negozio, id_prodotto, prezzo, quantita) FROM stdin;
 -- Name: fattura_id_seq; Type: SEQUENCE SET; Schema: catena; Owner: postgres
 --
 
-SELECT pg_catalog.setval('catena.fattura_id_seq', 10, true);
+SELECT pg_catalog.setval('catena.fattura_id_seq', 11, true);
 
 
 --
@@ -2774,7 +2853,7 @@ SELECT pg_catalog.setval('catena.tessera_id_seq', 12, true);
 -- Name: utente_id_seq; Type: SEQUENCE SET; Schema: catena; Owner: postgres
 --
 
-SELECT pg_catalog.setval('catena.utente_id_seq', 114, true);
+SELECT pg_catalog.setval('catena.utente_id_seq', 115, true);
 
 
 --
@@ -2887,6 +2966,14 @@ ALTER TABLE ONLY catena.tessera
 
 ALTER TABLE ONLY catena.tessera
     ADD CONSTRAINT tessera_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: utente uq_utente_email; Type: CONSTRAINT; Schema: catena; Owner: postgres
+--
+
+ALTER TABLE ONLY catena.utente
+    ADD CONSTRAINT uq_utente_email UNIQUE (email);
 
 
 --
@@ -3129,5 +3216,5 @@ ALTER TABLE ONLY catena.vende
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ZoD1AqlvldWEJ8x6eFFF8CjAKwgBwaTFqyNHXcJjZ13aMfKIC48HKNU5tAnvbkx
+\unrestrict iZ9dygHAHPoKsLJEMsUuPZEzskgWlHOL6US53f4hngI1fQUAE9FZRiXrVjPP1RZ
 

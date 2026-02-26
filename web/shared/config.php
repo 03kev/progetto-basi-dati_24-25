@@ -291,12 +291,6 @@ function page_header($title, $state = null) {
     echo '<div class="app-nav-links">';
     echo '<a class="btn btn-outline-secondary btn-sm me-2" href="' . h($home_href) . '">Home</a>';
     if ($state && isset($state['uid']) && isset($state['role']) && $state['uid'] !== '') {
-        if ($state['role'] === 'MANAGER') {
-            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('manager/home.php')) . '">Dashboard Manager</a>';
-        }
-        if ($state['role'] === 'CLIENTE') {
-            echo '<a class="btn btn-outline-primary btn-sm me-2" href="' . h(app_url('cliente/home.php')) . '">Dashboard Cliente</a>';
-        }
         echo '<a class="btn btn-outline-danger btn-sm" href="' . h(app_url('auth/logout.php')) . '">Logout</a>';
     }
     echo '</div>';
