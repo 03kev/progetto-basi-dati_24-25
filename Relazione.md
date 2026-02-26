@@ -466,6 +466,10 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
     Stessa logica per gli ordini a fornitore: blocca creazione/assegnazione su negozi chiusi, accetta id_negozio = NULL per i casi storici.
 
+- `trg_blocca_modifiche_listino_negozio_chiuso — BEFORE INSERT OR UPDATE ON vende FOR EACH ROW`
+
+    Iimpedisce modifiche al listino di negozi non attivi (inserimento a listino e cambio prezzo).
+
 ###### Trigger: ordini fornitore e stock lato fornitore
 
 - `trg_check_contiene_vs_fornisce — su contiene — BEFORE INSERT OR UPDATE`
@@ -489,6 +493,34 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 - `trg_snapshot_prezzo_fattura — su comprato — BEFORE INSERT`
 
     Imposta comprato.prezzo_unitario come snapshot del prezzo corrente in vende per il negozio della fattura.
+
+
+
+## Viste
+
+###### Requisiti espliciti di traccia / reporting
+
+- `v_lista_tesserati_negozio`
+
+    Lista dei clienti tesserati per negozio (con dati tessera, cliente e negozio).
+
+- `v_storico_ordini_fornitore`
+
+    Storico ordini per fornitore con totale pezzi e totale importo (aggregazione sulle righe).
+
+- `v_clienti_saldo_punti_sup_300`
+
+    Elenco clienti con tessera e saldo punti > 300 (vista aggiornata).
+
+- `v_tessere_negozi_chiusi`
+
+    Tessere emesse da negozi non attivi (supporto consultazione post-chiusura logica).
+
+###### Supporto web (catalogo disponibile)
+
+- `v_prodotti_disponibili_negozio`
+
+    Catalogo prodotti disponibili per negozio attivo (solo quantità > 0), con prezzo e metadati prodotto.
 
 
 

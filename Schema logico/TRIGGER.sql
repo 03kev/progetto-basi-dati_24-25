@@ -18,7 +18,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- ---------------------------------------------------------
 -- Hash password su INSERT/UPDATE utente
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_hash_password_utente();
+DROP FUNCTION IF EXISTS fn_trg_hash_password_utente() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_hash_password_utente()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -48,7 +48,7 @@ EXECUTE FUNCTION fn_trg_hash_password_utente();
 -- ---------------------------------------------------------
 -- Esclusivita ruoli: cliente non puo essere manager
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_cliente_non_manager();
+DROP FUNCTION IF EXISTS fn_trg_cliente_non_manager() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_cliente_non_manager()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -75,7 +75,7 @@ EXECUTE FUNCTION fn_trg_cliente_non_manager();
 -- ---------------------------------------------------------
 -- Esclusivita ruoli: manager non puo essere cliente
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_manager_non_cliente();
+DROP FUNCTION IF EXISTS fn_trg_manager_non_cliente() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_manager_non_cliente()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -106,7 +106,7 @@ EXECUTE FUNCTION fn_trg_manager_non_cliente();
 -- ---------------------------------------------------------
 -- Soft delete negozio: intercetta DELETE e imposta attivo=false
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_soft_delete_negozio();
+DROP FUNCTION IF EXISTS fn_trg_soft_delete_negozio() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_soft_delete_negozio()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -130,7 +130,7 @@ EXECUTE FUNCTION fn_trg_soft_delete_negozio();
 -- ---------------------------------------------------------
 -- Blocca nuove fatture su negozi non attivi
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_blocca_fattura_negozio_chiuso();
+DROP FUNCTION IF EXISTS fn_trg_blocca_fattura_negozio_chiuso() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_blocca_fattura_negozio_chiuso()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -169,7 +169,7 @@ EXECUTE FUNCTION fn_trg_blocca_fattura_negozio_chiuso();
 -- ---------------------------------------------------------
 -- Blocca nuovi ordini fornitore su negozi non attivi
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_blocca_ordine_negozio_chiuso();
+DROP FUNCTION IF EXISTS fn_trg_blocca_ordine_negozio_chiuso() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_blocca_ordine_negozio_chiuso()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -212,7 +212,7 @@ EXECUTE FUNCTION fn_trg_blocca_ordine_negozio_chiuso();
 -- ---------------------------------------------------------
 -- Coerenza contiene vs fornisce + disponibilita sufficiente
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_check_contiene_vs_fornisce();
+DROP FUNCTION IF EXISTS fn_trg_check_contiene_vs_fornisce() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_check_contiene_vs_fornisce()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -280,7 +280,7 @@ EXECUTE FUNCTION fn_trg_check_contiene_vs_fornisce();
 -- ---------------------------------------------------------
 -- Decremento disponibilita fornitore all'emissione (insert riga contiene)
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_decrementa_stock_fornitore();
+DROP FUNCTION IF EXISTS fn_trg_decrementa_stock_fornitore() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_decrementa_stock_fornitore()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -320,7 +320,7 @@ EXECUTE FUNCTION fn_trg_decrementa_stock_fornitore();
 -- ---------------------------------------------------------
 -- Transizione di stato ordine: solo EMESSO -> CONSEGNATO
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_check_transizione_stato_ordine();
+DROP FUNCTION IF EXISTS fn_trg_check_transizione_stato_ordine() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_check_transizione_stato_ordine()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -360,7 +360,7 @@ EXECUTE FUNCTION fn_trg_check_transizione_stato_ordine();
 -- ---------------------------------------------------------
 -- Coerenza riga fattura con negozio e disponibilita corrente
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_check_riga_fattura_negozio();
+DROP FUNCTION IF EXISTS fn_trg_check_riga_fattura_negozio() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_check_riga_fattura_negozio()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -415,7 +415,7 @@ EXECUTE FUNCTION fn_trg_check_riga_fattura_negozio();
 -- ---------------------------------------------------------
 -- Snapshot prezzo riga fattura dal listino negozio
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_snapshot_prezzo_fattura();
+DROP FUNCTION IF EXISTS fn_trg_snapshot_prezzo_fattura() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_snapshot_prezzo_fattura()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -461,7 +461,7 @@ EXECUTE FUNCTION fn_trg_snapshot_prezzo_fattura();
 -- ---------------------------------------------------------
 -- Blocca modifiche listino (insert/cambio prezzo) su negozio chiuso
 -- ---------------------------------------------------------
-DROP FUNCTION IF EXISTS fn_trg_blocca_modifiche_listino_negozio_chiuso();
+DROP FUNCTION IF EXISTS fn_trg_blocca_modifiche_listino_negozio_chiuso() CASCADE;
 CREATE OR REPLACE FUNCTION fn_trg_blocca_modifiche_listino_negozio_chiuso()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -511,4 +511,3 @@ EXECUTE FUNCTION fn_trg_blocca_modifiche_listino_negozio_chiuso();
 -- 2) Non viene creato trg_incrementa_stock_negozio_a_consegna:
 --    la consegna e gestita da sp_conferma_consegna_ordine, che applica
 --    gia l'incremento stock in modo atomico.
-
