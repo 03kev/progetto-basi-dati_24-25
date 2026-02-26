@@ -1,0 +1,128 @@
+CREATE TABLE utente (
+  id SERIAL PRIMARY KEY,
+  nome VARCHAR(50) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  password_hash TEXT NOT NULL
+);
+
+CREATE TABLE cliente (
+  id INTEGER PRIMARY KEY
+     REFERENCES utente(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  codice_fiscale VARCHAR(16) NOT NULL UNIQUE,
+  CHECK (char_length(codice_fiscale) = 16)
+);
+
+CREATE TABLE manager (
+  id INTEGER PRIMARY KEY
+     REFERENCES utente(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  telefono VARCHAR(20)
+);
+
+CREATE TABLE negozio (
+  id SERIAL PRIMARY KEY,
+  indirizzo TEXT NOT NULL,
+  orario TEXT,
+  attivo BOOLEAN NOT NULL DEFAULT TRUE,
+  id_manager INTEGER NOT NULL UNIQUE
+            REFERENCES manager(id) ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE prodotto (
+  id SERIAL PRIMARY KEY,
+  nome VARCHAR(50) NOT NULL,
+  descrizione TEXT,
+  immagine_url TEXT
+);
+
+CREATE TABLE fornitore (
+  p_iva VARCHAR(11) PRIMARY KEY,
+  nome VARCHAR(50) NOT NULL,
+  indirizzo TEXT NOT NULL,
+  CHECK (char_length(p_iva) = 11)
+);
+
+CREATE TABLE tessera (
+  id SERIAL PRIMARY KEY,
+  id_cliente INTEGER NOT NULL UNIQUE
+            REFERENCES cliente(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  id_negozio INTEGER NOT NULL
+            REFERENCES negozio(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  data_richiesta DATE NOT NULL CHECK (data_richiesta <= CURRENT_DATE),
+  saldo_punti INTEGER NOT NULL DEFAULT 0 CHECK (saldo_punti >= 0)
+);
+
+CREATE TABLE vende (
+  id_negozio INTEGER NOT NULL
+            REFERENCES negozio(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  id_prodotto INTEGER NOT NULL
+            REFERENCES prodotto(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  prezzo NUMERIC(12,2) NOT NULL CHECK (prezzo >= 0),
+  quantita INTEGER NOT NULL DEFAULT 0 CHECK (quantita >= 0),
+  PRIMARY KEY (id_negozio, id_prodotto)
+);
+
+CREATE TABLE fornisce (
+  p_iva VARCHAR(11) NOT NULL
+       REFERENCES fornitore(p_iva) ON UPDATE CASCADE ON DELETE RESTRICT,
+  id_prodotto INTEGER NOT NULL
+       REFERENCES prodotto(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  prezzo_unitario NUMERIC(12,2) NOT NULL CHECK (prezzo_unitario >= 0),
+  quantita_disponibile INTEGER NOT NULL DEFAULT 0 CHECK (quantita_disponibile >= 0),
+  PRIMARY KEY (p_iva, id_prodotto)
+);
+
+CREATE TABLE fattura (
+  id SERIAL PRIMARY KEY,
+  id_cliente INTEGER
+            REFERENCES cliente(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  id_negozio INTEGER
+            REFERENCES negozio(id) ON UPDATE CASCADE ON DELETE SET NULL,
+
+  data_emissione DATE NOT NULL,
+
+  sconto_percentuale SMALLINT NOT NULL DEFAULT 0
+                    CHECK (sconto_percentuale IN (0,5,15,30)),
+  punti_usati INTEGER NOT NULL DEFAULT 0,
+
+  totale_lordo NUMERIC(12,2) NOT NULL CHECK (totale_lordo >= 0),
+  totale_pagato NUMERIC(12,2) NOT NULL CHECK (totale_pagato >= 0),
+
+  CHECK (totale_pagato <= totale_lordo),
+  CHECK (totale_lordo - totale_pagato <= 100.00)
+);
+
+CREATE TABLE comprato (
+  id_fattura INTEGER NOT NULL
+            REFERENCES fattura(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  id_prodotto INTEGER NOT NULL
+            REFERENCES prodotto(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+
+  quantita INTEGER NOT NULL CHECK (quantita > 0),
+  prezzo_unitario NUMERIC(12,2) NOT NULL CHECK (prezzo_unitario >= 0),
+
+  PRIMARY KEY (id_fattura, id_prodotto)
+);
+
+CREATE TABLE ordine_fornitore (
+  id SERIAL PRIMARY KEY,
+  id_negozio INTEGER
+            REFERENCES negozio(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  p_iva VARCHAR(11)
+       REFERENCES fornitore(p_iva) ON UPDATE CASCADE ON DELETE SET NULL,
+
+  data_consegna DATE NOT NULL,
+  stato VARCHAR(12) NOT NULL DEFAULT 'EMESSO'
+       CHECK (stato IN ('EMESSO','CONSEGNATO'))
+);
+
+CREATE TABLE contiene (
+  id_ordine INTEGER NOT NULL
+           REFERENCES ordine_fornitore(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  id_prodotto INTEGER NOT NULL
+           REFERENCES prodotto(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+
+  quantita INTEGER NOT NULL CHECK (quantita > 0),
+  prezzo_unitario NUMERIC(12,2) NOT NULL CHECK (prezzo_unitario >= 0),
+
+  PRIMARY KEY (id_ordine, id_prodotto)
+);
