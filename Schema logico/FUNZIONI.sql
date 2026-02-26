@@ -60,16 +60,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 DROP FUNCTION IF EXISTS fn_best_supplier(INTEGER, INTEGER);
-CREATE OR REPLACE FUNCTION fn_best_supplier(
-  p_id_prodotto INTEGER,
-  p_quantita_richiesta INTEGER
-)
-RETURNS VARCHAR(11)
-AS $$
-BEGIN
-  RETURN fn_fornitore_migliore(p_id_prodotto, p_quantita_richiesta);
-END;
-$$ LANGUAGE plpgsql;
+-- legacy
 
 DROP FUNCTION IF EXISTS fn_prodotti_non_forniti_da(VARCHAR);
 CREATE OR REPLACE FUNCTION fn_prodotti_non_forniti_da(
@@ -150,15 +141,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 DROP FUNCTION IF EXISTS fn_has_tessera_attiva(INTEGER);
-CREATE OR REPLACE FUNCTION fn_has_tessera_attiva(
-  p_id_cliente INTEGER
-)
-RETURNS BOOLEAN
-AS $$
-BEGIN
-  RETURN fn_cliente_ha_tessera(p_id_cliente);
-END;
-$$ LANGUAGE plpgsql;
+-- legacy
 
 DROP FUNCTION IF EXISTS fn_tessera_cliente(INTEGER);
 CREATE OR REPLACE FUNCTION fn_tessera_cliente(

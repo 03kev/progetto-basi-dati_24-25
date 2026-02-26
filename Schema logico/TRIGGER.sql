@@ -458,6 +458,49 @@ BEFORE INSERT ON comprato
 FOR EACH ROW
 EXECUTE FUNCTION fn_trg_snapshot_prezzo_fattura();
 
+-- ---------------------------------------------------------
+-- Blocca modifiche listino (insert/cambio prezzo) su negozio chiuso
+-- ---------------------------------------------------------
+DROP FUNCTION IF EXISTS fn_trg_blocca_modifiche_listino_negozio_chiuso();
+CREATE OR REPLACE FUNCTION fn_trg_blocca_modifiche_listino_negozio_chiuso()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_attivo BOOLEAN;
+BEGIN
+  SELECT n.attivo
+  INTO v_attivo
+  FROM negozio n
+  WHERE n.id = NEW.id_negozio;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Negozio % inesistente', NEW.id_negozio;
+  END IF;
+
+  -- Blocca inserimento nuovi articoli a listino su negozio chiuso.
+  IF TG_OP = 'INSERT' AND v_attivo = FALSE THEN
+    RAISE EXCEPTION 'Negozio % non attivo: inserimento listino non consentito', NEW.id_negozio;
+  END IF;
+
+  -- Blocca variazioni prezzo su negozio chiuso.
+  IF TG_OP = 'UPDATE'
+     AND v_attivo = FALSE
+     AND NEW.prezzo IS DISTINCT FROM OLD.prezzo THEN
+    RAISE EXCEPTION 'Negozio % non attivo: modifica prezzo non consentita', NEW.id_negozio;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_blocca_modifiche_listino_negozio_chiuso ON vende;
+CREATE TRIGGER trg_blocca_modifiche_listino_negozio_chiuso
+BEFORE INSERT OR UPDATE ON vende
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_blocca_modifiche_listino_negozio_chiuso();
+
+
 -- =========================================================
 -- NOTE IMPLEMENTATIVE
 -- =========================================================
@@ -468,3 +511,4 @@ EXECUTE FUNCTION fn_trg_snapshot_prezzo_fattura();
 -- 2) Non viene creato trg_incrementa_stock_negozio_a_consegna:
 --    la consegna e gestita da sp_conferma_consegna_ordine, che applica
 --    gia l'incremento stock in modo atomico.
+

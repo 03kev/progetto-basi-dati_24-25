@@ -260,83 +260,85 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 ## Funzioni
 
-- fn_fornitori_disponibili(id_prodotto INT, quantita INT) RETURNS TABLE(...)
+###### Selezione fornitori e rifornimenti
+
+- `fn_fornitori_disponibili(id_prodotto INT, quantita INT) RETURNS TABLE(...)`
 
     Elenca i fornitori che possono soddisfare la quantità richiesta per il prodotto (filtra per disponibilità), includendo prezzo unitario e disponibilità.
 
-- fn_fornitore_migliore(id_prodotto INT, quantita INT) RETURNS VARCHAR(11)
+- `fn_fornitore_migliore(id_prodotto INT, quantita INT) RETURNS VARCHAR(11)`
 
     Seleziona il fornitore ottimale (prezzo minimo tra quelli con disponibilità sufficiente; tie-break deterministico su P.IVA).
 
-- fn_best_supplier(id_prodotto INT, quantita INT) RETURNS VARCHAR(11)
-
-    Alias di fn_fornitore_migliore (stessa logica, naming più “parlante”).
-
-- fn_prodotti_non_forniti_da(piva VARCHAR(11)) RETURNS TABLE(...)
+- `fn_prodotti_non_forniti_da(piva VARCHAR(11)) RETURNS TABLE(...)`
 
     Restituisce i prodotti che non sono ancora presenti nel catalogo (fornisce) del fornitore indicato.
 
-- fn_sconto_da_punti(saldo_punti INT) RETURNS SMALLINT
+###### Sconti e punti fedeltà
+
+- `fn_sconto_da_punti(saldo_punti INT) RETURNS SMALLINT`
 
     Converte il saldo punti in percentuale di sconto ammessa (0/5/15/30) secondo le soglie del progetto.
 
-- fn_punti_da_totale(totale_pagato NUMERIC) RETURNS INT
+- `fn_punti_da_totale(totale_pagato NUMERIC) RETURNS INT`
 
     Calcola i punti maturati a partire dall’importo pagato (1 punto per ogni Euro speso, con arrotondamento per difetto).
 
-- fn_cliente_ha_tessera(id_cliente INT) RETURNS BOOLEAN
+- `fn_sconto_da_cliente(id_cliente INT) RETURNS SMALLINT`
 
-    Verifica se il cliente possiede una tessera (esistenza del record in tessera).
+    Determina lo sconto ottenibile dal cliente leggendo il saldo punti e applicando `fn_sconto_da_punti.`
 
-- fn_has_tessera_attiva(id_cliente INT) RETURNS BOOLEAN
-
-    Alias di fn_cliente_ha_tessera.
-
-- fn_tessera_cliente(id_cliente INT) RETURNS TABLE(...)
-
-    Restituisce i dati della tessera del cliente (id tessera, negozio emittente, data richiesta, saldo punti).
-
-- fn_saldo_punti_cliente(id_cliente INT) RETURNS INT
-
-    Restituisce il saldo punti del cliente (0 se non ha tessera).
-
-- fn_sconto_da_cliente(id_cliente INT) RETURNS SMALLINT
-
-    Determina lo sconto ottenibile dal cliente leggendo il saldo punti e applicando fn_sconto_da_punti.
-
-- fn_sconti_disponibili_cliente(id_cliente INT) RETURNS TABLE(...)
+- `fn_sconti_disponibili_cliente(id_cliente INT) RETURNS TABLE(...)`
 
     Elenca le opzioni di sconto effettivamente selezionabili dal cliente (es. 0, 100→5, 200→15, 300→30 in base al saldo).
 
-- fn_login_utente(email VARCHAR, password TEXT) RETURNS INT
+###### Tessera fedeltà
+
+- `fn_cliente_ha_tessera(id_cliente INT) RETURNS BOOLEAN`
+
+    Verifica se il cliente possiede una tessera (esistenza del record in tessera).
+
+- `fn_tessera_cliente(id_cliente INT) RETURNS TABLE(...)`
+
+    Restituisce i dati della tessera del cliente (id tessera, negozio emittente, data richiesta, saldo punti).
+
+- `fn_saldo_punti_cliente(id_cliente INT) RETURNS INT`
+
+    Restituisce il saldo punti del cliente (0 se non ha tessera).
+
+###### Autenticazione
+
+- `fn_login_utente(email VARCHAR, password TEXT) RETURNS INT`
 
     Verifica le credenziali e ritorna l’id dell’utente se valide (altrimenti NULL/nessun record).
 
-- fn_login_cliente(email VARCHAR, password TEXT) RETURNS INT
+- `fn_login_cliente(email VARCHAR, password TEXT) RETURNS INT`
 
     Login come cliente: verifica credenziali e appartenenza al sottotipo cliente, ritorna l’id cliente.
 
-- fn_login_manager(email VARCHAR, password TEXT) RETURNS INT
+- `fn_login_manager(email VARCHAR, password TEXT) RETURNS INT`
 
     Login come manager: verifica credenziali e appartenenza al sottotipo manager, ritorna l’id manager.
 
-- fn_ordini_fornitore(piva VARCHAR(11)) RETURNS TABLE(...)
+###### Report e consultazione (ordini/fatture)
+
+- `fn_ordini_fornitore(piva VARCHAR(11)) RETURNS TABLE(...)`
 
     Restituisce l’elenco degli ordini effettuati presso un fornitore, includendo stato e totale (calcolato dalle righe).
 
-- fn_ordini_fornitore_attivi(piva VARCHAR(11), data_rif DATE) RETURNS TABLE(...)
+- `fn_ordini_fornitore_attivi(piva VARCHAR(11), data_rif DATE) RETURNS TABLE(...)`
 
     Restituisce gli ordini “attivi” del fornitore rispetto a una data di riferimento (tipicamente non consegnati / non scaduti).
 
-- fn_ordini_fornitore_storico(piva VARCHAR(11), data_rif DATE) RETURNS TABLE(...)
+- `fn_ordini_fornitore_storico(piva VARCHAR(11), data_rif DATE) RETURNS TABLE(...)`
 
     Restituisce gli ordini “storici” del fornitore rispetto a una data di riferimento (tipicamente consegnati / antecedenti).
 
-- fn_ordini_negozio(id_negozio INT) RETURNS TABLE(...)
+- `fn_ordini_negozio(id_negozio INT) RETURNS TABLE(...)`
 
     Elenca gli ordini emessi da un negozio verso i fornitori, con stato e totale.
 
-- fn_fatture_negozio(id_negozio INT) RETURNS TABLE(...)
+- `fn_fatture_negozio(id_negozio INT) RETURNS TABLE(...)`
 
     Elenca le fatture emesse da un negozio, includendo dati principali e importi.
 
@@ -344,78 +346,149 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
 ## Procedure
 
-- sp_finalizza_fattura(id_fattura INT, punti_da_usare INT)
+###### Checkout, fatture, punti
 
-    Finalizza una fattura: controlla che abbia righe, calcola totali, applica lo sconto coerente con i punti scelti (cap 100€), aggiorna saldo punti e scala la disponibilità in vende.
+- `sp_checkout_multi_negozio(id_cliente INT, righe tp_riga_checkout[], punti_per_negozio tp_punti_checkout[] DEFAULT NULL)`
 
-- sp_crea_ordini_multi_prodotto(id_negozio INT, righe tp_riga_ordine[])
+    Checkout DB-first: spezza un carrello multi-negozio in più fatture (una per negozio), inserisce le righe e finalizza ogni fattura applicando (se fornito) lo sconto scelto tramite punti.
 
-    Rifornimento DB-first: per ciascun prodotto sceglie il fornitore più economico con disponibilità sufficiente, raggruppa per fornitore e crea uno o più ordine_fornitore con righe contiene (atomica: o tutto o niente).
+- `sp_finalizza_fattura(id_fattura INT, punti_da_usare INT)`
 
-- sp_checkout_multi_negozio(id_cliente INT, righe tp_riga_checkout[], punti_per_negozio tp_punti_checkout[] DEFAULT NULL)
+    Finalizza la fattura: controlla non-vuota, calcola totali, applica sconto coerente con i punti scelti (cap 100€), aggiorna saldo punti tessera e scala lo stock in vende.
 
-    Checkout DB-first multi-negozio: spezza il carrello in una fattura per negozio, inserisce le righe e finalizza ogni fattura applicando (se fornito) i punti scelti per quel negozio.
+###### Ordini a fornitori e rifornimenti
 
-- sp_conferma_consegna_ordine(id_ordine INT)
+- `sp_crea_ordini_multi_prodotto(id_negozio INT, righe tp_riga_ordine[])`
 
-    Conferma consegna: porta l’ordine a CONSEGNATO e applica gli effetti di consegna (incremento stock in vende per il negozio destinatario), prevenendo doppi incrementi.
+    Rifornimento DB-first: seleziona il fornitore più economico con disponibilità sufficiente per ciascun prodotto, raggruppa per fornitore e crea uno o più ordini mono-fornitore con righe contiene (atomica).
 
-- sp_cambia_password_utente(id_utente INT, password_attuale TEXT, password_nuova TEXT)
+- `sp_conferma_consegna_ordine(id_ordine INT)`
 
-    Cambio password: verifica la password attuale e aggiorna l’hash salvato.
+    Consegna ordine: transizione a CONSEGNATO e applicazione degli effetti di consegna (incremento stock in vende), prevenendo doppie consegne.
 
-- sp_crea_cliente(nome TEXT, email VARCHAR, password_plain TEXT, codice_fiscale VARCHAR(16))
+###### Autenticazione / credenziali
 
-    Crea un utente e il relativo sottotipo cliente (registrazione cliente).
+- `sp_cambia_password_utente(id_utente INT, password_attuale TEXT, password_nuova TEXT)`
 
-- sp_aggiorna_cliente(id_cliente INT, nome TEXT, email VARCHAR, codice_fiscale VARCHAR(16))
+    Cambio password con verifica della credenziale attuale e aggiornamento dell’hash.
 
-    Aggiorna i dati anagrafici del cliente.
+###### Gestione utenti (cliente/manager)
 
-- sp_elimina_cliente(id_cliente INT)
+- `sp_crea_cliente(nome TEXT, email VARCHAR, password_plain TEXT, codice_fiscale VARCHAR(16))`
 
-    Elimina un cliente (coerente con la policy: tessera eliminata in cascata; documenti restano con intestazione SET NULL).
+    Crea un utente e il sottotipo cliente.
 
-- sp_crea_manager(nome TEXT, email VARCHAR, password_plain TEXT, telefono VARCHAR)
+- `sp_aggiorna_cliente(id_cliente INT, nome TEXT, email VARCHAR, codice_fiscale VARCHAR(16))`
 
-    Crea un utente e il relativo sottotipo manager (registrazione manager).
+    Aggiorna i dati del cliente.
 
-- sp_aggiorna_manager(id_manager INT, nome TEXT, email VARCHAR, telefono VARCHAR)
+- `sp_elimina_cliente(id_cliente INT)`
+
+    Elimina il cliente (tessera in cascata; documenti preservati con intestazioni SET NULL secondo policy).
+
+- `sp_crea_manager(nome TEXT, email VARCHAR, password_plain TEXT, telefono VARCHAR)`
+
+    Crea un utente e il sottotipo manager.
+
+- `sp_aggiorna_manager(id_manager INT, nome TEXT, email VARCHAR, telefono VARCHAR)`
 
     Aggiorna i dati del manager.
 
-- sp_crea_negozio(indirizzo TEXT, orario TEXT, id_manager INT)
+###### Gestione negozi
 
-    Crea un negozio assegnandolo al manager (rispetta 1:1 via vincolo UNIQUE su negozio.id_manager).
+- `sp_crea_negozio(indirizzo TEXT, orario TEXT, id_manager INT)`
 
-- sp_imposta_stato_negozio(id_negozio INT, attivo BOOLEAN)
+    Crea un negozio assegnandolo a un manager (rispetta vincolo 1:1).
 
-    Attiva/disattiva un negozio (chiusura logica tramite attivo).
+- `sp_imposta_stato_negozio(id_negozio INT, attivo BOOLEAN)`
 
-- sp_crea_prodotto(nome TEXT, descrizione TEXT, immagine_url TEXT)
+    Attiva/disattiva un negozio (chiusura logica).
+
+###### Cataloghi e disponibilità
+
+- `sp_crea_prodotto(nome TEXT, descrizione TEXT, immagine_url TEXT)`
 
     Inserisce un nuovo prodotto.
 
-- sp_aggiorna_prodotto(id_prodotto INT, nome TEXT, descrizione TEXT, immagine_url TEXT)
+- `sp_aggiorna_prodotto(id_prodotto INT, nome TEXT, descrizione TEXT, immagine_url TEXT)`
 
-    Aggiorna i dati del prodotto.
+    Aggiorna un prodotto.
 
-- sp_imposta_listino_negozio(id_negozio INT, id_prodotto INT, prezzo NUMERIC, quantita_delta INT)
+- `sp_imposta_listino_negozio(id_negozio INT, id_prodotto INT, prezzo NUMERIC, quantita_delta INT)`
 
-    Inserisce/aggiorna vende per un negozio: imposta prezzo e aggiorna la quantità disponibile (delta).
+    Inserisce/aggiorna vende: imposta prezzo di vendita e varia la quantità disponibile nel negozio.
 
-- sp_crea_fornitore(piva VARCHAR(11), nome TEXT, indirizzo TEXT)
+- `sp_crea_fornitore(piva VARCHAR(11), nome TEXT, indirizzo TEXT)`
 
     Inserisce un nuovo fornitore.
 
-- sp_aggiorna_fornitore(piva VARCHAR(11), nome TEXT, indirizzo TEXT)
+- `sp_aggiorna_fornitore(piva VARCHAR(11), nome TEXT, indirizzo TEXT)`
 
     Aggiorna i dati del fornitore.
 
-- sp_imposta_catalogo_fornitore(piva VARCHAR(11), id_prodotto INT, prezzo_unitario NUMERIC, quantita_delta INT)
+- `sp_imposta_catalogo_fornitore(piva VARCHAR(11), id_prodotto INT, prezzo_unitario NUMERIC, quantita_delta INT)`
 
-    Inserisce/aggiorna fornisce per un fornitore: imposta costo unitario e aggiorna la disponibilità (delta).
+    Inserisce/aggiorna fornisce: imposta costo unitario e varia la disponibilità presso il fornitore.
 
-- sp_elimina_fornitore(piva VARCHAR(11))
+- `sp_elimina_fornitore(piva VARCHAR(11))`
 
-    Elimina un fornitore secondo le regole del progetto (tenendo conto dello storico ordini e della policy SET NULL in intestazione ordine).
+    Elimina un fornitore secondo le regole del progetto, preservando lo storico ordini (intestazioni con SET NULL).
+
+
+
+## Trigger
+
+###### Trigger: autenticazione e ruoli
+
+- `trg_hash_password_utente — su utente — BEFORE INSERT OR UPDATE OF password_hash`
+
+    Hash della password lato DB (solo se non è già in formato md5-crypt), e validazione che password_hash non sia vuota.
+
+- `trg_cliente_non_manager — su cliente — BEFORE INSERT OR UPDATE OF id`
+
+    Impone esclusività dei ruoli: impedisce che lo stesso id sia contemporaneamente presente anche in manager.
+
+- `trg_manager_non_cliente — su manager — BEFORE INSERT OR UPDATE OF id`
+
+    Complementare al precedente: impedisce che lo stesso id sia contemporaneamente presente anche in cliente.
+
+###### Trigger: negozio (chiusura logica + blocchi operativi)
+
+- `trg_soft_delete_negozio — su negozio — BEFORE DELETE`
+
+    Intercetta il DELETE e lo sostituisce con una chiusura logica (attivo = FALSE), annullando la cancellazione fisica (RETURN NULL).
+
+- `trg_blocca_operazioni_su_negozio_chiuso_fattura — su fattura — BEFORE INSERT OR UPDATE OF id_negozio`
+
+    Impedisce di emettere (o riassegnare) fatture su negozi non attivi. Se id_negozio è NULL lo accetta (coerente con la policy storica ON DELETE SET NULL sulle intestazioni).
+
+- `trg_blocca_operazioni_su_negozio_chiuso_ordine — su ordine_fornitore — BEFORE INSERT OR UPDATE OF id_negozio`
+
+    Stessa logica per gli ordini a fornitore: blocca creazione/assegnazione su negozi chiusi, accetta id_negozio = NULL per i casi storici.
+
+###### Trigger: ordini fornitore e stock lato fornitore
+
+- `trg_check_contiene_vs_fornisce — su contiene — BEFORE INSERT OR UPDATE`
+
+    Vincola le righe ordine: il prodotto deve essere nel catalogo del fornitore dell’ordine (fornisce), l’ordine deve essere in stato EMESSO, e deve esserci disponibilità sufficiente (con controllo del delta in caso di UPDATE).
+
+- `trg_decrementa_stock_fornitore — su contiene — AFTER INSERT`
+
+    Decrementa fornisce.quantita_disponibile del fornitore (impegno stock) quando si inserisce una riga contiene.
+
+- `trg_check_transizione_stato_ordine — su ordine_fornitore — BEFORE UPDATE OF stato`
+
+    Impone la transizione unidirezionale EMESSO -> CONSEGNATO. Inoltre, prima di consentire CONSEGNATO, verifica che l’ordine abbia almeno una riga in contiene.
+
+###### Trigger: righe fattura (coerenza e snapshot)
+
+- `trg_check_riga_fattura_negozio — su comprato — BEFORE INSERT OR UPDATE`
+
+    Verifica coerenza della riga: la fattura deve avere un negozio non NULL, il prodotto deve essere venduto dal negozio (vende), e la quantità richiesta non deve superare lo stock corrente (con lock FOR UPDATE su vende).
+
+- `trg_snapshot_prezzo_fattura — su comprato — BEFORE INSERT`
+
+    Imposta comprato.prezzo_unitario come snapshot del prezzo corrente in vende per il negozio della fattura.
+
+
+
