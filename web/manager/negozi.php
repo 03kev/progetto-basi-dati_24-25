@@ -28,6 +28,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 array($store_id, $attivo)
             );
             $msg = 'Stato negozio aggiornato.';
+        } elseif ($action === 'update') {
+            db_exec(
+                $conn,
+                'CALL catena.sp_aggiorna_negozio($1, $2, $3)',
+                array(get_param('id_negozio'), get_param('indirizzo'), get_param('orario'))
+            );
+            $msg = 'Negozio aggiornato.';
         } elseif ($action === 'create') {
             db_exec(
                 $conn,
@@ -77,8 +84,7 @@ if ($err !== '') {
           <p class="text-muted">Nessun negozio associato.</p>
         <?php } else { ?>
           <form method="post">
-            <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-            <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
             <input type="hidden" name="action" value="set_stato">
             <p>ID negozio: <strong><?php echo h($store_id); ?></strong></p>
             <select class="form-select mb-2" name="attivo">
@@ -95,8 +101,7 @@ if ($err !== '') {
       <div class="card-body">
         <h2 class="h6">Crea nuovo negozio</h2>
         <form method="post">
-          <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-          <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
           <input type="hidden" name="action" value="create">
           <input class="form-control mb-2" type="text" name="indirizzo" placeholder="Indirizzo" required>
           <input class="form-control mb-2" type="text" name="orario" placeholder="Orario" required>
@@ -122,11 +127,21 @@ if ($err !== '') {
             <tbody>
             <?php foreach ($negozi as $n) { ?>
               <tr>
-                <td><?php echo h($n['id']); ?></td>
-                <td><?php echo h($n['indirizzo']); ?></td>
-                <td><?php echo h($n['orario']); ?></td>
-                <td><?php echo h($n['attivo']); ?></td>
-                <td><?php echo h($n['id_manager']); ?></td>
+                <form method="post">
+                  <td>
+                    <?php echo h($n['id']); ?>
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="id_negozio" value="<?php echo h($n['id']); ?>">
+                    <?php state_hidden_inputs($state); ?>
+                  </td>
+                  <td><input class="form-control form-control-sm" type="text" name="indirizzo" value="<?php echo h($n['indirizzo']); ?>" required></td>
+                  <td><input class="form-control form-control-sm" type="text" name="orario" value="<?php echo h($n['orario']); ?>"></td>
+                  <td><?php echo h($n['attivo']); ?></td>
+                  <td>
+                    <?php echo h($n['id_manager']); ?>
+                    <button class="btn btn-sm btn-warning ms-2" type="submit">Salva</button>
+                  </td>
+                </form>
               </tr>
             <?php } ?>
             </tbody>
@@ -140,4 +155,3 @@ if ($err !== '') {
 <?php
 pg_close($conn);
 page_footer();
-

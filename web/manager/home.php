@@ -33,6 +33,7 @@ page_header('Dashboard Manager', $state);
   <div class="col-md-4"><a class="btn btn-primary w-100" href="prodotti.php?<?php echo h(state_query($state)); ?>">Gestione Prodotti/Listino</a></div>
   <div class="col-md-4"><a class="btn btn-primary w-100" href="fornitori.php?<?php echo h(state_query($state)); ?>">Gestione Fornitori/Catalogo</a></div>
   <div class="col-md-4"><a class="btn btn-primary w-100" href="ordini.php?<?php echo h(state_query($state)); ?>">Ordini Fornitore</a></div>
+  <div class="col-md-4"><a class="btn btn-primary w-100" href="customer_orders.php?<?php echo h(state_query($state)); ?>">Ordini Clienti</a></div>
   <div class="col-md-4"><a class="btn btn-primary w-100" href="report.php?<?php echo h(state_query($state)); ?>">Report e Viste</a></div>
 </div>
 

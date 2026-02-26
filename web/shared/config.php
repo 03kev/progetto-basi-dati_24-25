@@ -98,19 +98,99 @@ function get_param($name, $default = null) {
     return $default;
 }
 
+function auth_secret() {
+    $secret = getenv('APP_AUTH_SECRET');
+    if ($secret === false || $secret === '') {
+        $secret = 'aurora-outfit-change-me';
+    }
+    return $secret;
+}
+
+function auth_signature($uid, $role, $exp) {
+    $payload = (string)$uid . '|' . (string)$role . '|' . (string)$exp;
+    return hash_hmac('sha256', $payload, auth_secret());
+}
+
+function issue_auth_state($uid, $role) {
+    $exp = time() + 21600; // 6 ore
+    $state = array(
+        'uid' => (string)$uid,
+        'role' => strtoupper((string)$role),
+        'exp' => (string)$exp
+    );
+    $state['sig'] = auth_signature($state['uid'], $state['role'], $state['exp']);
+    return $state;
+}
+
+function is_valid_auth_state($state) {
+    if (!is_array($state)) {
+        return false;
+    }
+
+    $uid = isset($state['uid']) ? (string)$state['uid'] : '';
+    $role = isset($state['role']) ? strtoupper((string)$state['role']) : '';
+    $exp = isset($state['exp']) ? (string)$state['exp'] : '';
+    $sig = isset($state['sig']) ? (string)$state['sig'] : '';
+
+    if ($uid === '' || !ctype_digit($uid)) {
+        return false;
+    }
+    if ($role !== 'MANAGER' && $role !== 'CLIENTE') {
+        return false;
+    }
+    if ($exp === '' || !ctype_digit($exp)) {
+        return false;
+    }
+    if ((int)$exp < time()) {
+        return false;
+    }
+    if ($sig === '') {
+        return false;
+    }
+
+    $expected = auth_signature($uid, $role, $exp);
+    return hash_equals($expected, $sig);
+}
+
 function current_state() {
     $uid = get_param('uid', '');
     $role = get_param('role', '');
-    return array(
+    $exp = get_param('exp', '');
+    $sig = get_param('sig', '');
+
+    $state = array(
         'uid' => $uid,
-        'role' => strtoupper($role)
+        'role' => strtoupper($role),
+        'exp' => $exp,
+        'sig' => $sig
     );
+
+    if (!is_valid_auth_state($state)) {
+        return array('uid' => '', 'role' => '', 'exp' => '', 'sig' => '');
+    }
+    return $state;
 }
 
 function state_query($state) {
     $uid = isset($state['uid']) ? $state['uid'] : '';
     $role = isset($state['role']) ? $state['role'] : '';
-    return 'uid=' . urlencode($uid) . '&role=' . urlencode($role);
+    $exp = isset($state['exp']) ? $state['exp'] : '';
+    $sig = isset($state['sig']) ? $state['sig'] : '';
+    return
+        'uid=' . urlencode($uid) .
+        '&role=' . urlencode($role) .
+        '&exp=' . urlencode($exp) .
+        '&sig=' . urlencode($sig);
+}
+
+function state_hidden_inputs($state) {
+    if (!isset($state['uid']) || $state['uid'] === '') {
+        return;
+    }
+    echo '<input type="hidden" name="uid" value="' . h($state['uid']) . '">';
+    echo '<input type="hidden" name="role" value="' . h($state['role']) . '">';
+    echo '<input type="hidden" name="exp" value="' . h(isset($state['exp']) ? $state['exp'] : '') . '">';
+    echo '<input type="hidden" name="sig" value="' . h(isset($state['sig']) ? $state['sig'] : '') . '">';
 }
 
 function require_manager($conn, $state) {

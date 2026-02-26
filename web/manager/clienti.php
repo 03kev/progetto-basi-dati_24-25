@@ -81,8 +81,7 @@ if ($err !== '') {
       <div class="card-body">
         <h2 class="h6">Crea cliente</h2>
         <form method="post">
-          <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-          <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
           <input type="hidden" name="action" value="create">
           <input class="form-control mb-2" type="text" name="nome" placeholder="Nome" required>
           <input class="form-control mb-2" type="email" name="email" placeholder="Email" required>
@@ -114,8 +113,7 @@ if ($err !== '') {
                   <td><input class="form-control form-control-sm" type="email" name="email" value="<?php echo h($c['email']); ?>" required></td>
                   <td><input class="form-control form-control-sm" type="text" name="codice_fiscale" value="<?php echo h($c['codice_fiscale']); ?>" required></td>
                   <td>
-                    <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-                    <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
                     <input type="hidden" name="action" value="update">
                     <input type="hidden" name="id_cliente" value="<?php echo h($c['id']); ?>">
                     <button class="btn btn-sm btn-warning" type="submit">Salva</button>
@@ -123,8 +121,7 @@ if ($err !== '') {
                 </form>
                 <td>
                   <form method="post">
-                    <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-                    <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="id_cliente" value="<?php echo h($c['id']); ?>">
                     <button class="btn btn-sm btn-danger" type="submit">Elimina</button>

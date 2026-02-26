@@ -734,6 +734,30 @@ EXCEPTION
 END;
 $$;
 
+DROP PROCEDURE IF EXISTS sp_aggiorna_negozio(INTEGER, TEXT, TEXT);
+CREATE OR REPLACE PROCEDURE sp_aggiorna_negozio(
+  p_id_negozio INTEGER,
+  p_indirizzo TEXT,
+  p_orario TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF p_id_negozio IS NULL OR p_indirizzo IS NULL THEN
+    RAISE EXCEPTION 'Parametri obbligatori mancanti';
+  END IF;
+
+  UPDATE negozio n
+  SET indirizzo = p_indirizzo,
+      orario = p_orario
+  WHERE n.id = p_id_negozio;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Negozio % inesistente', p_id_negozio;
+  END IF;
+END;
+$$;
+
 DROP PROCEDURE IF EXISTS sp_imposta_stato_negozio(INTEGER, BOOLEAN);
 CREATE OR REPLACE PROCEDURE sp_imposta_stato_negozio(
   p_id_negozio INTEGER,

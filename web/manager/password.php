@@ -48,8 +48,7 @@ if ($err !== '') {
 <div class="card shadow-sm">
   <div class="card-body">
     <form method="post">
-      <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-      <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
       <div class="mb-3">
         <label class="form-label">Password attuale</label>
         <input class="form-control" type="password" name="password_attuale" required>

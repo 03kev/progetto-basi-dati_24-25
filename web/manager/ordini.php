@@ -113,8 +113,7 @@ if ($err !== '') {
         <h2 class="h6">Nuovo rifornimento</h2>
         <p class="small text-muted">Una riga per prodotto nel formato: <code>id_prodotto,quantita</code></p>
         <form method="post">
-          <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-          <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
           <input type="hidden" name="action" value="crea_ordine">
           <textarea class="form-control mb-2" name="righe_ordine" rows="8" placeholder="1,10&#10;4,5&#10;10,2" required></textarea>
           <button class="btn btn-primary" type="submit">Crea Ordine/i</button>
@@ -145,8 +144,7 @@ if ($err !== '') {
                 <td>
                   <?php if ($o['stato'] === 'EMESSO') { ?>
                     <form method="post">
-                      <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-                      <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
+          <?php state_hidden_inputs($state); ?>
                       <input type="hidden" name="action" value="consegna">
                       <input type="hidden" name="id_ordine" value="<?php echo h($o['id_ordine']); ?>">
                       <button class="btn btn-sm btn-success" type="submit">Conferma Consegna</button>

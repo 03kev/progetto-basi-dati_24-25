@@ -1,6 +1,94 @@
 <?php
 require_once __DIR__ . '/../shared/config.php';
 
+function build_tp_riga_checkout_array_literal($text) {
+    $lines = preg_split('/\r\n|\r|\n/', (string)$text);
+    $elements = array();
+
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            continue;
+        }
+
+        $parts = explode(',', $trimmed);
+        if (count($parts) !== 3) {
+            throw new Exception('Formato righe non valido. Usa: id_negozio,id_prodotto,quantita');
+        }
+
+        $id_negozio = trim($parts[0]);
+        $id_prodotto = trim($parts[1]);
+        $quantita = trim($parts[2]);
+
+        if (!ctype_digit($id_negozio) || !ctype_digit($id_prodotto) || !ctype_digit($quantita)) {
+            throw new Exception('ID negozio, ID prodotto e quantita devono essere interi positivi.');
+        }
+        if ((int)$id_negozio <= 0 || (int)$id_prodotto <= 0 || (int)$quantita <= 0) {
+            throw new Exception('Valori numerici non validi nelle righe checkout.');
+        }
+
+        $elements[] = '"(' . $id_negozio . ',' . $id_prodotto . ',' . $quantita . ')"';
+    }
+
+    if (count($elements) === 0) {
+        throw new Exception('Inserire almeno una riga checkout.');
+    }
+
+    return '{' . implode(',', $elements) . '}';
+}
+
+function build_tp_punti_checkout_array_literal($text) {
+    $trimmed_all = trim((string)$text);
+    if ($trimmed_all === '') {
+        return null;
+    }
+
+    $lines = preg_split('/\r\n|\r|\n/', $trimmed_all);
+    $elements = array();
+    $seen = array();
+
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            continue;
+        }
+
+        $parts = explode(',', $trimmed);
+        if (count($parts) !== 2) {
+            throw new Exception('Formato punti non valido. Usa: id_negozio,punti_da_usare');
+        }
+
+        $id_negozio = trim($parts[0]);
+        $punti = trim($parts[1]);
+
+        if (!ctype_digit($id_negozio) || !ctype_digit($punti)) {
+            throw new Exception('ID negozio e punti devono essere numerici.');
+        }
+
+        $id_negozio_i = (int)$id_negozio;
+        $punti_i = (int)$punti;
+
+        if ($id_negozio_i <= 0) {
+            throw new Exception('ID negozio non valido nella configurazione punti.');
+        }
+        if (!in_array($punti_i, array(0, 100, 200, 300), true)) {
+            throw new Exception('Punti da usare non validi. Ammessi: 0,100,200,300.');
+        }
+        if (isset($seen[$id_negozio_i])) {
+            throw new Exception('Configurazione punti duplicata per negozio ' . $id_negozio_i . '.');
+        }
+        $seen[$id_negozio_i] = true;
+
+        $elements[] = '"(' . $id_negozio_i . ',' . $punti_i . ')"';
+    }
+
+    if (count($elements) === 0) {
+        return null;
+    }
+
+    return '{' . implode(',', $elements) . '}';
+}
+
 $state = current_state();
 $conn = db_connect();
 $msg = '';
@@ -15,7 +103,27 @@ if (!require_cliente($conn, $state)) {
     exit;
 }
 
-$selected_store = (string)get_param('id_negozio', '');
+$filtro_negozio = (string)get_param('filtro_negozio', '');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $righe_text = (string)get_param('righe_checkout', '');
+    $punti_text = (string)get_param('punti_per_negozio', '');
+
+    try {
+        $array_righe = build_tp_riga_checkout_array_literal($righe_text);
+        $array_punti = build_tp_punti_checkout_array_literal($punti_text);
+
+        db_exec(
+            $conn,
+            'CALL catena.sp_checkout_multi_negozio($1, $2::catena.tp_riga_checkout[], $3::catena.tp_punti_checkout[])',
+            array($state['uid'], $array_righe, $array_punti)
+        );
+
+        $msg = 'Checkout multi-negozio completato con successo.';
+    } catch (Exception $e) {
+        $err = 'Errore checkout: ' . $e->getMessage();
+    }
+}
 
 $res_s = db_exec(
     $conn,
@@ -24,91 +132,14 @@ $res_s = db_exec(
 );
 $sconti = db_fetch_all_assoc($res_s);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $selected_store = (string)get_param('id_negozio', '');
-    $punti_da_usare = (string)get_param('punti_da_usare', '0');
-    $ids = isset($_POST['id_prodotto']) ? $_POST['id_prodotto'] : array();
-    $qtys = isset($_POST['quantita']) ? $_POST['quantita'] : array();
-
-    if (!ctype_digit($selected_store) || (int)$selected_store <= 0) {
-        $err = 'ID negozio non valido.';
-    } elseif (!in_array((int)$punti_da_usare, array(0, 100, 200, 300), true)) {
-        $err = 'Punti da usare non validi.';
-    } else {
-        $righe = array();
-        for ($i = 0; $i < count($ids); $i++) {
-            $p = trim((string)$ids[$i]);
-            $q = trim((string)$qtys[$i]);
-            if ($p === '' && $q === '') {
-                continue;
-            }
-            if (!ctype_digit($p) || !ctype_digit($q) || (int)$q <= 0) {
-                $err = 'Righe prodotto non valide.';
-                break;
-            }
-            $righe[] = array('id_prodotto' => (int)$p, 'quantita' => (int)$q);
-        }
-
-        if ($err === '' && count($righe) === 0) {
-            $err = 'Inserire almeno una riga prodotto.';
-        }
-
-        if ($err === '') {
-            try {
-                db_exec($conn, 'BEGIN', array());
-
-                db_exec(
-                    $conn,
-                    'INSERT INTO catena.fattura (id_cliente, id_negozio, data_emissione, sconto_percentuale, punti_usati, totale_lordo, totale_pagato)
-                     VALUES ($1, $2, CURRENT_DATE, 0, 0, 0, 0)',
-                    array($state['uid'], $selected_store)
-                );
-
-                $res_id = db_exec(
-                    $conn,
-                    "SELECT currval(pg_get_serial_sequence('catena.fattura', 'id')) AS id_fattura",
-                    array()
-                );
-                $row_id = pg_fetch_array($res_id, null, PGSQL_ASSOC);
-                pg_free_result($res_id);
-                $id_fattura = $row_id['id_fattura'];
-
-                foreach ($righe as $r) {
-                    db_exec(
-                        $conn,
-                        'INSERT INTO catena.comprato (id_fattura, id_prodotto, quantita, prezzo_unitario)
-                         VALUES ($1, $2, $3, 0)',
-                        array($id_fattura, $r['id_prodotto'], $r['quantita'])
-                    );
-                }
-
-                db_exec(
-                    $conn,
-                    'CALL catena.sp_finalizza_fattura($1, $2)',
-                    array($id_fattura, $punti_da_usare)
-                );
-
-                db_exec($conn, 'COMMIT', array());
-                $msg = 'Acquisto confermato. Fattura creata con ID ' . $id_fattura . '.';
-            } catch (Exception $e) {
-                try {
-                    db_exec($conn, 'ROLLBACK', array());
-                } catch (Exception $ignored) {
-                }
-                $err = 'Errore checkout: ' . $e->getMessage();
-            }
-        }
-    }
-}
-
-if ($selected_store !== '' && ctype_digit($selected_store)) {
+if ($filtro_negozio !== '' && ctype_digit($filtro_negozio) && (int)$filtro_negozio > 0) {
     $res_prod = db_exec(
         $conn,
-        'SELECT id_prodotto, nome_prodotto, prezzo_vendita, quantita_disponibile
+        'SELECT id_negozio, id_prodotto, nome_prodotto, prezzo_vendita, quantita_disponibile
          FROM catena.v_prodotti_disponibili_negozio
          WHERE id_negozio = $1
          ORDER BY id_prodotto',
-        array($selected_store)
+        array($filtro_negozio)
     );
 } else {
     $res_prod = db_exec(
@@ -121,7 +152,7 @@ if ($selected_store !== '' && ctype_digit($selected_store)) {
 }
 $prodotti = db_fetch_all_assoc($res_prod);
 
-page_header('Cliente - Acquisto Prodotti', $state);
+page_header('Cliente - Checkout Multi-Negozio', $state);
 
 if ($msg !== '') {
     echo '<div class="alert alert-success">' . h($msg) . '</div>';
@@ -133,60 +164,65 @@ if ($err !== '') {
 
 <div class="card shadow-sm mb-4">
   <div class="card-body">
-    <h2 class="h6">Nuovo acquisto (fattura per singolo negozio)</h2>
+    <h2 class="h6">Nuovo acquisto (multi-negozio)</h2>
+    <p class="small text-muted mb-2">
+      Righe prodotto: una per riga nel formato <code>id_negozio,id_prodotto,quantita</code>.
+    </p>
+    <p class="small text-muted">
+      Punti (opzionale): una per riga nel formato <code>id_negozio,punti</code> con punti in {0,100,200,300}.
+    </p>
     <form method="post">
-      <input type="hidden" name="uid" value="<?php echo h($state['uid']); ?>">
-      <input type="hidden" name="role" value="<?php echo h($state['role']); ?>">
-
-      <div class="row g-2 mb-3">
-        <div class="col-md-3">
-          <label class="form-label">ID Negozio</label>
-          <input class="form-control" type="number" name="id_negozio" value="<?php echo h($selected_store); ?>" required>
+      <?php state_hidden_inputs($state); ?>
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <label class="form-label">Righe checkout</label>
+          <textarea class="form-control" name="righe_checkout" rows="8" placeholder="1,10,2&#10;1,5,1&#10;2,3,4" required></textarea>
         </div>
-        <div class="col-md-3">
-          <label class="form-label">Punti da usare</label>
-          <select class="form-select" name="punti_da_usare">
-            <?php foreach ($sconti as $s) { ?>
-              <option value="<?php echo h($s['punti_soglia']); ?>">
-                <?php echo h($s['punti_soglia']); ?> punti (<?php echo h($s['sconto_percentuale']); ?>%)
-              </option>
+        <div class="col-lg-5">
+          <label class="form-label">Punti per negozio (opzionale)</label>
+          <textarea class="form-control mb-3" name="punti_per_negozio" rows="5" placeholder="1,100&#10;2,0"></textarea>
+          <div class="small text-muted">
+            Sconti attualmente disponibili sul tuo saldo:
+            <?php foreach ($sconti as $i => $s) { ?>
+              <?php echo $i > 0 ? ' | ' : ' '; ?>
+              <?php echo h($s['punti_soglia']); ?>p (<?php echo h($s['sconto_percentuale']); ?>%)
             <?php } ?>
-          </select>
+          </div>
         </div>
       </div>
+      <button class="btn btn-success mt-3" type="submit">Conferma checkout</button>
+    </form>
+  </div>
+</div>
 
-      <p class="small text-muted">Inserisci fino a 5 righe prodotto/quantita.</p>
-      <?php for ($i = 0; $i < 5; $i++) { ?>
-        <div class="row g-2 mb-2">
-          <div class="col-md-3">
-            <input class="form-control" type="number" name="id_prodotto[]" placeholder="ID prodotto">
-          </div>
-          <div class="col-md-3">
-            <input class="form-control" type="number" name="quantita[]" placeholder="Quantita">
-          </div>
-        </div>
-      <?php } ?>
-
-      <button class="btn btn-success" type="submit">Conferma acquisto</button>
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2">
+      <?php state_hidden_inputs($state); ?>
+      <div class="col-md-4">
+        <input class="form-control" type="number" name="filtro_negozio" placeholder="Filtra per negozio (opzionale)" value="<?php echo h($filtro_negozio); ?>">
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-primary w-100" type="submit">Filtra</button>
+      </div>
     </form>
   </div>
 </div>
 
 <div class="card shadow-sm">
   <div class="card-body">
-    <h2 class="h6">Prodotti disponibili <?php echo ($selected_store !== '' ? 'nel negozio ' . h($selected_store) : '(tutti i negozi)'); ?></h2>
+    <h2 class="h6">Prodotti disponibili <?php echo ($filtro_negozio !== '' ? 'nel negozio ' . h($filtro_negozio) : '(tutti i negozi)'); ?></h2>
     <div class="table-responsive">
       <table class="table table-striped table-bordered">
         <thead>
           <tr>
-            <?php if ($selected_store === '') { ?><th>Negozio</th><?php } ?>
-            <th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Disponibilita</th>
+            <th>ID negozio</th><th>ID prodotto</th><th>Nome</th><th>Prezzo</th><th>Disponibilita</th>
           </tr>
         </thead>
         <tbody>
         <?php foreach ($prodotti as $p) { ?>
           <tr>
-            <?php if ($selected_store === '') { ?><td><?php echo h($p['id_negozio']); ?></td><?php } ?>
+            <td><?php echo h($p['id_negozio']); ?></td>
             <td><?php echo h($p['id_prodotto']); ?></td>
             <td><?php echo h($p['nome_prodotto']); ?></td>
             <td><?php echo h($p['prezzo_vendita']); ?></td>

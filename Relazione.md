@@ -406,6 +406,10 @@ In particolare, non adottiamo `ON DELETE CASCADE` sulle tabelle di associazione 
 
     Attiva/disattiva un negozio (chiusura logica).
 
+- `sp_aggiorna_negozio(id_negozio INT, indirizzo TEXT, orario TEXT)`
+
+    Aggiorna i dati anagrafici di un negozio (indirizzo e orario). Valida la presenza dei parametri obbligatori e solleva eccezione se il negozio non esiste.
+
 ###### Cataloghi e disponibilità
 
 - `sp_crea_prodotto(nome TEXT, descrizione TEXT, immagine_url TEXT)`

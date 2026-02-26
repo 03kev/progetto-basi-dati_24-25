@@ -57,7 +57,7 @@ if ($error !== '') {
     exit;
 }
 
-$state = array('uid' => $uid, 'role' => $role);
+$state = issue_auth_state($uid, $role);
 if ($role === 'MANAGER') {
     $next = app_url('manager/home.php') . '?' . state_query($state);
 } else {
