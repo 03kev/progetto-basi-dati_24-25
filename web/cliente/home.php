@@ -22,12 +22,41 @@ page_header('Dashboard Cliente', $state);
   Cliente ID: <strong><?php echo h($state['uid']); ?></strong>
 </div>
 
-<div class="row g-3">
-  <div class="col-md-6"><a class="btn btn-success w-100" href="catalogo.php">Visualizza Prodotti Disponibili</a></div>
-  <div class="col-md-6"><a class="btn btn-success w-100" href="checkout.php">Acquista</a></div>
-  <div class="col-md-6"><a class="btn btn-success w-100" href="storico_ordini.php">Storico Ordini</a></div>
-  <div class="col-md-6"><a class="btn btn-success w-100" href="tessera.php">Saldo Punti Tessera</a></div>
-  <div class="col-md-6"><a class="btn btn-success w-100" href="password.php">Cambia Password</a></div>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Acquisti</h2>
+        <div class="d-grid gap-2">
+          <a class="btn btn-success" href="catalogo.php">Visualizza Prodotti Disponibili</a>
+          <a class="btn btn-outline-success" href="checkout.php">Acquista</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Storico e Fedeltà</h2>
+        <div class="d-grid gap-2">
+          <a class="btn btn-success" href="storico_ordini.php">Storico Ordini</a>
+          <a class="btn btn-outline-success" href="tessera.php">Saldo Punti Tessera</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Account</h2>
+        <div class="d-grid gap-2">
+          <a class="btn btn-success" href="password.php">Cambia Password</a>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <?php
